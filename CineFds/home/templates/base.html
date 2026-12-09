@@ -1,108 +1,115 @@
+{% load static %}
 <!doctype html>
 <html lang="pt-BR">
 <head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.0.2/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-EVSTQN3/azprG1Anm3QDgpJLIm9Nao0Yz1ztcQTwFspd3yD65VohhpuuCOmLASjC" crossorigin="anonymous">
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@sweetalert2/theme-bootstrap-4/bootstrap-4.min.css">
-    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
-    <title>Home</title>
-    <style>
-        h1 {
-            color: rgb(255, 255, 255);
-            font-size: 45px;
-        }
-        #log {
-            color: black;
-        }
-    </style>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}CineFDS — Programação e Bilheteria{% endblock %}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{% static 'css/tokens.css' %}">
+  <link rel="stylesheet" href="{% static 'css/cinema.css' %}">
+  {% block extra_head %}{% endblock %}
 </head>
-<body style="background-color: rgb(4, 10, 29);">
-    <nav class="navbar navbar-dark" style="background-color: rgb(5, 101, 255); margin-top: 0;">
-        <div class="container-fluid">
-            <a href="{% url 'home' %}" class="navbar-brand">
-                <strong style="font-size: 30px; color: rgb(255, 255, 255);">CineFDS</strong>
-            </a>
-            <form id="search-form" class="d-flex col-md-6 mx-3" action="{% url 'search_movies' %}" method="GET" onsubmit="return validateSearch()">
-                <input id="search-input" class="form-control me-2" type="search" name="q" placeholder="Buscar filmes" aria-label="Search" style="background-color: rgb(63, 62, 62); color: rgb(215, 225, 214); border-radius: 14px; font-weight: bold;">
-                <button class="btn btn-danger" type="submit" style="border-radius: 12px;">Pesquisar</button>
-            </form>
+<body>
+  <header class="site-header">
+    <div class="site-container header-inner">
+      <a href="{% url 'home' %}" class="brand" aria-label="CineFDS — Página inicial">
+        <span class="brand-mark" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="2" y="4" width="20" height="16" rx="2"/>
+            <path d="M7 4v16M17 4v16M2 9h5M2 15h5M17 9h5M17 15h5"/>
+          </svg>
+        </span>
+        <span>CineFDS</span>
+      </a>
 
-            <script>
-                function validateSearch() {
-                    var searchInput = document.getElementById("search-input").value.trim();
-                    if (searchInput === "") {
-                        document.getElementById("search-input").style.backgroundColor = "white";
-                        document.getElementById("search-input").placeholder = "Digite o filme";
-                        document.getElementById("search-input").style.fontWeight = "bold";
-                        setTimeout(function () {
-                            document.getElementById("search-input").style.backgroundColor = "rgb(63, 62, 62)";
-                            document.getElementById("search-input").placeholder = "Buscar filmes";
-                        }, 2000);
-                        setTimeout(flashTextColor, 200);
-                        return false;
-                    }
-                    return true;
-                }
+      <form class="header-search" action="{% url 'search_movies' %}" method="get" role="search">
+        <label for="global-search" class="sr-only">Buscar filmes em cartaz</label>
+        <input
+          id="global-search"
+          type="search"
+          name="q"
+          value="{{ request.GET.q|default:'' }}"
+          placeholder="Buscar filme em cartaz..."
+          autocomplete="off"
+        >
+        <button type="submit" aria-label="Pesquisar">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="11" cy="11" r="8"/>
+            <path d="m21 21-4.3-4.3"/>
+          </svg>
+        </button>
+      </form>
 
-                function flashTextColor() {
-                    var searchInput = document.getElementById("search-input");
-                    if (searchInput.style.color === "rgb(215, 225, 214)") {
-                        searchInput.style.color = "rgb(240, 240, 240)";
-                    } else {
-                        searchInput.style.color = "rgb(215, 225, 214)";
-                    }
-                    setTimeout(flashTextColor, 200);
-                }
-            </script>
+      <nav class="header-nav" aria-label="Navegação principal">
+        <a href="{% url 'home' %}" class="nav-link {% if request.resolver_match.url_name == 'home' %}is-active{% endif %}">Em cartaz</a>
 
-            <div class="d-flex">
-                {% if request.user.is_authenticated %}
-                    {% if request.user.is_staff %}
-                        <a href="{% url 'pagina_adm' %}" class="navbar-brand" style="background-color: #dc3546fc; border-radius: 12px; display: inline-block; padding: 10px;">
-                            <button type="button" style="background-color: transparent; border: none; color: aliceblue; cursor: pointer;">ADM</button>
-                        </a>
-                    {% else %}
-                        <div class="user-icon" style="margin-left: auto; padding-right: 10px;">
-                            <a href="{% url 'usuario' %}">
-                                <svg width="50" height="50" viewBox="0 0 24 24" fill="black" xmlns="http://www.w3.org/2000/svg">
-                                    <path d="M12 12c2.209 0 4-1.791 4-4s-1.791-4-4-4-4 1.791-4 4 1.791 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z" fill="black"/>
-                                </svg>
-                            </a>
-                        </div>
-                    {% endif %}
-                    <a class="navbar-brand" href="{% url 'cart' %}" style="background-color: #dc3546fc; border-radius: 12px; display: inline-block; padding: 10px;">
-                        <button type="button" style="background-color: transparent; border: none; color: aliceblue; cursor: pointer;"><i class="fa fa-shopping-cart"></i> Carrinho<strong>{{ request.user.get_cart_count }}</strong></button>
-                    </a>
-                    <a href="{% url 'logout' %}" class="navbar-brand" style="border: 2px solid white; border-radius: 10px; padding: 5px 10px; background-color: black;">Logout</a>
-                {% else %}
-                    <a href="{% url 'login' %}?next={{ request.path }}" class="navbar-brand" style="border: 1px solid white; border-radius: 12px; padding: 5px 10px; margin-right: 10px; background-color: black;">Login</a>
-                    <a href="{% url 'register' %}?next={{ request.path }}" class="navbar-brand" style="border: 1px solid white; border-radius: 12px; padding: 5px 10px; background-color: black;">Registrar</a>
-                {% endif %}
-            </div>
-        </div>
-    </nav>
-    <br>
+        {% if request.user.is_authenticated %}
+          {% if request.user.is_staff %}
+            <a href="{% url 'pagina_adm' %}" class="nav-link nav-link-adm" data-testid="nav-adm">Painel ADM</a>
+          {% else %}
+            <a href="{% url 'usuario' %}" class="nav-link {% if request.resolver_match.url_name == 'usuario' %}is-active{% endif %}" data-testid="nav-conta">Minha conta</a>
+          {% endif %}
 
-    {% block start %}
-    {% endblock %}
-
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.0.2/dist/js/bootstrap.bundle.min.js" integrity="sha384-MrcW6ZMFYlzcLA8Nl+NtUVF0sA7MsXsP1UyJoMp4YLEuNSfAP+JcXn/tWtIaxVXM" crossorigin="anonymous"></script>
-    <script>
-        document.addEventListener('DOMContentLoaded', function() {
-            {% if messages %}
-                {% for message in messages %}
-                    Swal.fire({
-                        title: "{{ message.tags|capfirst }}",
-                        text: "{{ message }}",
-                        icon: "{% if message.tags == 'success' %}success{% elif message.tags == 'error' %}error{% elif message.tags == 'warning' %}warning{% elif message.tags == 'info' %}info{% endif %}",
-                        confirmButtonText: 'OK'
-                    });
-                {% endfor %}
+          <a href="{% url 'cart' %}" class="nav-cart" data-testid="nav-cart">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"/>
+              <path d="M13 5v2M13 17v2M13 11v2"/>
+            </svg>
+            <span>Carrinho</span>
+            {% if cart_count %}
+              <span class="cart-badge" data-testid="cart-count">{{ cart_count }}</span>
             {% endif %}
-        });
-    </script>
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.0.2/dist/js/bootstrap.bundle.min.js" integrity="sha384-MrcW6ZMFYlzcLA8Nl+NtUVF0sA7MsXsP1UyJoMp4YLEuNSfAP+JcXn/tWtIaxVXM" crossorigin="anonymous"></script>
+          </a>
+
+          <a href="{% url 'logout' %}" class="nav-link">Sair</a>
+        {% else %}
+          <a href="{% url 'login' %}?next={{ request.path|urlencode }}" class="nav-link" data-testid="nav-login">Entrar</a>
+          <a href="{% url 'register' %}?next={{ request.path|urlencode }}" class="btn btn-primary btn-sm" data-testid="nav-register">Criar conta</a>
+        {% endif %}
+      </nav>
+    </div>
+  </header>
+
+  {% if messages %}
+    <div class="site-container flash-stack" aria-live="polite">
+      {% for message in messages %}
+        <div class="flash-item flash-{{ message.tags|default:'info' }}" role="status">
+          <div class="flash-item-body">
+            <span>{{ message }}</span>
+          </div>
+          <button type="button" class="flash-close" aria-label="Fechar aviso" onclick="this.closest('.flash-item').remove()">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M18 6 6 18M6 6l12 12"/>
+            </svg>
+          </button>
+        </div>
+      {% endfor %}
+    </div>
+  {% endif %}
+
+  <main class="site-main">
+    {% block start %}{% endblock %}
+  </main>
+
+  <footer class="site-footer">
+    <div class="site-container footer-inner">
+      <span>CineFDS — Bilheteria e programação de salas.</span>
+      <div style="display:flex; gap:1.25rem; flex-wrap:wrap;">
+        <a href="{% url 'home' %}">Programação</a>
+        {% if request.user.is_authenticated %}
+          <a href="{% url 'usuario' %}">Meus ingressos</a>
+          <a href="{% url 'cart' %}">Carrinho</a>
+        {% else %}
+          <a href="{% url 'login' %}">Entrar</a>
+          <a href="{% url 'register' %}">Criar conta</a>
+        {% endif %}
+      </div>
+    </div>
+  </footer>
+
+  {% block extra_scripts %}{% endblock %}
 </body>
 </html>

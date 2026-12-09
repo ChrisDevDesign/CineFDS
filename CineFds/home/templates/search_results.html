@@ -1,35 +1,73 @@
 {% extends "base.html" %}
- 
-{% load static %}
- 
+
+{% block title %}Pesquisa{% if query %}: {{ query }}{% endif %} — CineFDS{% endblock %}
+
 {% block start %}
-
-<h1>Resultados da Pesquisa:</h1>
-<p style="color: rgb(81, 158, 224);">Você pesquisou por: "{{ query }}"</p>
-<ul>
-    {% for movie in movies %}
-    <div class="card shadow-lg" style="width: 18rem; background-color: rgb(33 38 45); border-radius: 32px;">
-        <img src="{{movie.images}}" style="height: 300px; border-radius: 30px;" alt="Filme">
-        <div class="card-body">
-            <h5 class="card-title text-center text-uppercase">
-                <strong style="font-size: 20px; color:rgb(152 170 236)">{{movie.movie_name}}</strong>
-            </h5>
-            <p class="bold" style="color: aliceblue;"> 
-                <b>Preço:</b> R$ {{movie.price}} <br> 
-                <b>Gênero:</b> {{movie.category.category_name}} <br> 
-                <b>Duração:</b> --:-- <br> 
-            </p>
-             <a href="{%  url 'add-cart' movie.uid %}" class="btn btn-warning middle">Comprar agora </a>
-               </div>
+<section class="site-container section-block">
+  <div class="section-header">
+    <div>
+      <h1 class="section-title">
+        {% if query %}
+          Resultados para "{{ query }}"
+        {% else %}
+          Todos os filmes em cartaz
+        {% endif %}
+      </h1>
+      <p class="section-sub tabular">
+        {{ movies|length }} {% if movies|length == 1 %}filme encontrado{% else %}filmes encontrados{% endif %}
+      </p>
     </div>
-    <br>
-</div>
-<br>
-    {% empty %}
-        <li>
-            <p style= "color: rgb(81, 158, 224);"> Nenhum resultado encontrado </p>
-        </li>
-    {% endfor %}
-</ul>
+    <a href="{% url 'home' %}" class="btn btn-ghost btn-sm">Voltar para a programação</a>
+  </div>
 
+  {% if movies %}
+    <div class="poster-grid">
+      {% for movie in movies %}
+        <article class="poster-card">
+          <a href="{% url 'movie_detail' movie.uid %}" class="poster-link">
+            <img
+              src="{{ movie.images }}"
+              alt="Pôster de {{ movie.movie_name }}"
+              loading="lazy"
+              onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';"
+            >
+            <div class="poster-fallback" style="display:none;">
+              <span>{{ movie.movie_name }}</span>
+            </div>
+          </a>
+
+          <div class="poster-info">
+            <h2 class="poster-title">
+              <a href="{% url 'movie_detail' movie.uid %}">{{ movie.movie_name }}</a>
+            </h2>
+
+            <div class="poster-meta">
+              <span>{{ movie.category.category_name }} · {{ movie.get_duration_display }}</span>
+              <span class="poster-price">R$ {{ movie.price }},00</span>
+            </div>
+
+            {% if movie.showtimes %}
+              <div class="poster-showtimes">
+                {% for slot in movie.showtimes %}
+                  <a href="{% url 'add-cart' movie.uid %}?showtime={{ slot|urlencode }}" class="showtime-pill">{{ slot }}</a>
+                {% endfor %}
+              </div>
+            {% endif %}
+
+            <div class="poster-actions">
+              <a href="{% url 'movie_detail' movie.uid %}" class="btn btn-secondary btn-sm" style="flex:1;">Ver sessões</a>
+              <a href="{% url 'add-cart' movie.uid %}" class="btn btn-primary btn-sm" style="flex:1;">Comprar</a>
+            </div>
+          </div>
+        </article>
+      {% endfor %}
+    </div>
+  {% else %}
+    <div class="empty-state">
+      <h2>Nenhum filme encontrado</h2>
+      <p>Não localizamos nenhum título com "{{ query }}". Tente outro termo ou confira a programação completa.</p>
+      <a href="{% url 'home' %}" class="btn btn-primary">Ver filmes em cartaz</a>
+    </div>
+  {% endif %}
+</section>
 {% endblock %}

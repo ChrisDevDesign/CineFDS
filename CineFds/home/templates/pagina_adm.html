@@ -1,91 +1,112 @@
-{% load static %}
-<!DOCTYPE html>
-<html lang="">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Cadastro de Filme</title>
-    <style>
-      body {
-          background-color: #333; 
-          color: #fff; 
-          font-family: Arial, sans-serif; 
-      }
-      button {
-          padding: 10px 20px;
-          background-color: #007bff; 
-          color: #fff; 
-          border: none;
-          cursor: pointer;
-          border-radius: 10px;
-          box-shadow: 0 0 5px rgba(0, 0, 0, 0.1);
-          margin: 10px;
-      }
-      button:hover {
-          background-color: #0056b3; 
-      }
-      .navbar {
-          width: 100%;
-          padding: 0;
-          border-bottom: none; 
-      }
-      .navbar-brand {
-          padding: 0;
-          margin: 0;
-          text-decoration: none; 
-      }
-      .navbar-brand strong {
-          font-size: 30px;
-          color: rgb(255, 255, 255);
-      }
-  </style>
-</head>
-<body style="background-color: rgb(4, 10, 29); margin: 0;">
+{% extends "base_admin.html" %}
 
-  <nav class="navbar navbar-dark" style="background-color:rgb(5, 101, 255); margin-top: 0; height: 55px;">
-    <div class="container-fluid d-flex justify-content-center align-items-center">
-      <a href="{% url 'home' %}" class="navbar-brand">
-        <strong style="font-size: 30px; color: rgb(255, 255, 255); line-height: 55px;"> CineFDS </strong>
-      </a>
+{% block admin_title %}Visão geral{% endblock %}
+
+{% block admin_content %}
+<div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:1rem; margin-bottom:1.5rem;">
+  <div>
+    <h1 style="font-size:2.2rem;">Painel Administrativo</h1>
+    <p class="field-hint">Gestão de filmes, gêneros, horários e bomboniere do CineFDS.</p>
+  </div>
+  <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
+    <a href="{% url 'cadastro_filme' %}" class="btn btn-primary btn-sm">Novo filme</a>
+    <a href="{% url 'adicionar_comida' %}" class="btn btn-secondary btn-sm">Novo item de bomboniere</a>
+  </div>
+</div>
+
+<div class="admin-stats">
+  <div class="stat-tile">
+    <div class="stat-value">{{ movies_count }}</div>
+    <div class="stat-label">Filmes em cartaz</div>
+  </div>
+  <div class="stat-tile">
+    <div class="stat-value">{{ categories_count }}</div>
+    <div class="stat-label">Gêneros cadastrados</div>
+  </div>
+  <div class="stat-tile">
+    <div class="stat-value">{{ comidas_count }}</div>
+    <div class="stat-label">Itens na bomboniere</div>
+  </div>
+  <div class="stat-tile">
+    <div class="stat-value">{{ orders_count }}</div>
+    <div class="stat-label">Reservas emitidas</div>
+  </div>
+</div>
+
+<div style="display:flex; flex-direction:column; gap:1.75rem;">
+  <div>
+    <div style="display:flex; justify-content:space-between; align-items:baseline; margin-bottom:0.75rem;">
+      <h2 style="font-size:1.55rem;">Últimos filmes cadastrados</h2>
+      <a href="{% url 'lista_filmes' %}" class="btn btn-ghost btn-sm">Ver todos</a>
     </div>
-  </nav>
-
-  <div class="container-fluid mt-4 d-flex justify-content-center">
-    <div class="col-md-6">
-      <h1 style="color: aliceblue; text-align: center;">Cadastro de Filme</h1>
-      <div style="text-align: center;">
-        <a href="{% url 'cadastro_filme' %}">
-          <button>Adicionar Filme</button>
-        </a>
-        <a href="{% url 'adicionar_genero' %}">
-          <button>Adicionar Gênero</button>
-        </a>
-        <a href="{% url 'editar_filme' %}">
-          <button>Editar Filme</button>
-        </a>
-        <a href="{% url 'remover_filme' %}">
-          <button>Remover Filme</button>
-        </a>
-        <a href="{% url 'remover_genero' %}">
-          <button>Remover Gênero</button>
-        </a>
-        <a href="{% url 'lista_filmes' %}">
-          <button>Lista de Filmes</button>
-        </a>
-        <br>
-        <a href="{% url 'adicionar_comida' %}">
-          <button>Adicionar Comida</button>
-        </a>
-        <a href="{% url 'remover_comida' %}">
-          <button>Remover Comida</button>
-        </a>
-        <br><br><br><br><br><br>
-        <a href="{% url 'home' %}">
-          <button>Voltar</button>
-        </a>
+    {% if recent_movies %}
+      <div class="data-table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Filme</th>
+              <th>Gênero</th>
+              <th>Inteira</th>
+              <th>Sessões</th>
+              <th>Ações</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for movie in recent_movies %}
+              <tr>
+                <td style="font-weight:600;">{{ movie.movie_name }}</td>
+                <td>{{ movie.category.category_name }}</td>
+                <td class="tabular">R$ {{ movie.price }},00</td>
+                <td class="tabular">{{ movie.showtimes|join:", "|default:"—" }}</td>
+                <td>
+                  <a href="{% url 'editar_filme' movie.uid %}" class="btn btn-secondary btn-sm">Editar</a>
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
       </div>
-    </div>
+    {% else %}
+      <div class="empty-state" style="padding:2rem 1rem;">
+        <p>Nenhum filme cadastrado ainda.</p>
+      </div>
+    {% endif %}
   </div>
 
-</body>
-</html>
+  <div>
+    <h2 style="font-size:1.55rem; margin-bottom:0.75rem;">Últimas reservas confirmadas</h2>
+    {% if recent_orders %}
+      <div class="data-table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Código</th>
+              <th>Cliente</th>
+              <th>Filme</th>
+              <th>Sessão</th>
+              <th>Assentos</th>
+              <th>Total</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for order in recent_orders %}
+              <tr>
+                <td class="tabular" style="font-weight:600;">{{ order.code }}</td>
+                <td>{{ order.user.username }}</td>
+                <td>{{ order.movie_name_snapshot }}</td>
+                <td class="tabular">{{ order.showtime }}</td>
+                <td class="tabular">{{ order.seats_summary }}</td>
+                <td class="tabular">R$ {{ order.total_amount|floatformat:2 }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <div class="empty-state" style="padding:2rem 1rem;">
+        <p>Nenhuma reserva emitida até o momento.</p>
+      </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

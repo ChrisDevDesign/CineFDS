@@ -1,241 +1,189 @@
 {% extends "base.html" %}
 {% load static %}
+
+{% block title %}CineFDS — Filmes em cartaz{% endblock %}
+
 {% block start %}
-<style>
-    .card {
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        border-radius: 32px;
-        width: 18rem;
-        margin-bottom: 20px;
-    }
+  {% if featured_movie and not active_category %}
+    <section class="hero-section" aria-label="Filme em destaque">
+      <div class="site-container hero-grid">
+        <a href="{% url 'movie_detail' featured_movie.uid %}" class="hero-poster-frame">
+          <img
+            src="{{ featured_movie.images }}"
+            alt="Pôster de {{ featured_movie.movie_name }}"
+            onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';"
+          >
+          <div class="poster-fallback" style="display:none;">
+            <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+              <rect x="2" y="4" width="20" height="16" rx="2"/>
+              <path d="M7 4v16M17 4v16"/>
+            </svg>
+            <span>{{ featured_movie.movie_name }}</span>
+          </div>
+        </a>
 
-    .card-body {
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-    }
+        <div class="hero-content">
+          <h1 class="hero-title">{{ featured_movie.movie_name }}</h1>
 
-    .card-body p {
-        text-align: center;
-        width: 100%;
-    }
+          <div class="meta-row">
+            <span class="meta-tag">{{ featured_movie.category.category_name }}</span>
+            <span>{{ featured_movie.get_duration_display }}</span>
+            <span class="rating-inline" aria-label="Avaliação {{ featured_movie.rating }} de 5">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path d="m12 2 3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2Z"/>
+              </svg>
+              {{ featured_movie.rating }}/5
+            </span>
+            <span class="poster-price">Inteira R$ {{ featured_movie.price }},00</span>
+          </div>
 
-    .bold {
-        text-align: left;
-    }
+          {% if featured_movie.sinopse %}
+            <p class="hero-synopsis">{{ featured_movie.sinopse }}</p>
+          {% endif %}
 
-    .middle {
-        margin: 0 auto;
-    }
-
-    .star-rating {
-        display: flex;
-        justify-content: center;
-        align-items: center;
-    }
-
-    .star {
-        font-size: 24px;
-        color: gray;
-        margin: 0 2px;
-        cursor: pointer;
-    }
-
-    .star.filled {
-        color: gold;
-    }
-
-    .card img {
-        width: 100%;
-        border-radius: 32px 32px 0 0;
-    }
-
-    .modal-dialog-centered {
-        display: flex;
-        align-items: center;
-        min-height: calc(100% - 1rem);
-    }
-
-    .modal-dialog-centered::before {
-        display: block;
-        height: calc(100vh - 1rem);
-        content: "";
-    }
-
-    .modal-content {
-        margin: auto;
-        background-color: rgb(0, 47, 122);
-    }
-
-    .modal-title, .modal-body h5, .modal-body p {
-        color: white;
-    }
-
-    .modal-body .star-rating {
-        justify-content: flex-start;
-    }
-
-    .horario-box {
-        background-color: rgb(8, 25, 52);
-        color: white;
-        padding: 10px;
-        border-radius: 5px;
-        text-align: center;
-        min-width: 60px;
-        margin: 5px;
-    }
-    .d-flex {
-        display: flex;
-    }
-    .flex-wrap {
-        flex-wrap: wrap;
-    }
-    .gap-2 {
-        gap: 10px;
-    }
-</style>
-
-<link href="{% static 'home.css' %}" rel="stylesheet" />
-<script src="{% static 'home.js' %}" defer></script>
-
-<br>
-<div class="container-fluid py-5 text-center">
-    <div class="container-slider">
-        <button id="prev-button"><i class="fas fa-chevron-left"></i></button>
-        <div class="container-images">
-            <img src="https://placehold.co/1200x400/FF6B6B/FFFFFF/png?text=COMBO+PIPOCA+%2B+REFRI+-+R%2429.90&font=roboto" alt="combo pipoca" class="slider">
-            <img src="https://placehold.co/1200x400/4ECDC4/FFFFFF/png?text=NACHOS+ESPECIAL+-+R%2419.90&font=roboto" alt="promo nachos" class="slider">
-            <img src="https://placehold.co/1200x400/FFE66D/333333/png?text=MEGA+COMBO+-+R%2439.90&font=roboto" alt="mega combo" class="slider">
-            <img src="https://placehold.co/1200x400/95E1D3/333333/png?text=HOT+DOG+-+R%2415.90&font=roboto" alt="hot dog" class="slider">
-        </div>
-        <button id="next-button"><i class="fas fa-chevron-right"></i></button>
-    </div>
-    <br>
-    <br>
-    <br>
-    <br>
-    <h1 class="text-center">Filmes em cartaz</h1>
-    <div class="container mt-5 pt-3">
-        <div class="row">
-            {% for movie in movies %}
-            <div class="col-md-3 pt-3">
-
-                <div class="card shadow-lg" style="width: 18rem; background-color: rgb(33 38 45); border-radius: 32px;">
-                    <img src="{{ movie.images }}" style="height: 300px; border-radius: 30px;" alt="Filme" class="movie-image" 
-                    data-bs-toggle="modal" data-bs-target="#movieModal" 
-                    data-title="{{ movie.movie_name }}" 
-                    data-description="{{ movie.description }}"
-                    data-synopsis="{{ movie.sinopse }}"
-                    data-rating="{{ movie.rating }}"
-                    data-duration="{{ movie.get_duration_display }}"
-                    data-horario1="{{ movie.horario1 }}"
-                    data-horario2="{{ movie.horario2 }}"
-                    data-horario3="{{ movie.horario3 }}"
-                    data-horario4="{{ movie.horario4 }}">
-               
-                    <div class="card-body">
-                        <h5 class="card-title text-center text-uppercase">
-                            <strong style="font-size: 20px; color:rgb(152 170 236)">{{ movie.movie_name }}</strong>
-                        </h5>
-                        <p class="bold" style="color: aliceblue;">
-                            <b>Preço:</b> R$ {{ movie.price }} <br>
-                            <b>Gênero:</b> {{ movie.category.category_name }} <br>
-                        </p>
-                        <a href="{% url 'add-cart' movie.uid %}" class="btn btn-warning middle" style="border-radius: 10px;">Comprar agora</a>
-                    </div>
-                </div>
-                <br>
+          {% if featured_movie.showtimes %}
+            <div class="showtime-strip">
+              <span class="showtime-label">Sessões de hoje (clique no horário para reservar)</span>
+              <div class="showtime-list">
+                {% for slot in featured_movie.showtimes %}
+                  <a href="{% url 'add-cart' featured_movie.uid %}?showtime={{ slot|urlencode }}" class="showtime-pill">{{ slot }}</a>
+                {% endfor %}
+              </div>
             </div>
-            <br>
-            {% endfor %}
+          {% endif %}
+
+          <div class="hero-actions">
+            <a href="{% url 'movie_detail' featured_movie.uid %}" class="btn btn-primary btn-lg">Escolher sessão e ingressos</a>
+            <a href="{% url 'add-cart' featured_movie.uid %}" class="btn btn-secondary btn-lg">Compra rápida (1 inteira)</a>
+          </div>
         </div>
-    </div>
-</div>
+      </div>
+    </section>
+  {% endif %}
 
-<div class="modal fade" id="movieModal" tabindex="-1" aria-labelledby="movieModalLabel" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered modal-lg">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h5 class="modal-title" id="movieModalLabel" style="flex: 1; text-align: center;">Filme</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-            </div>
-            <div class="modal-body d-flex">
-                <div style="flex: 1; max-width: 300px;">
-                    <img id="modal-movie-image" src="" style="width: 100%; border-radius: 30px;" alt="Filme">
-                </div>
-                <div style="flex: 2; padding: 0 20px;">
-                    <h5 id="modal-movie-title" class="text-center text-uppercase"></h5>
-                    <div style="text-align: left;">
-                        <h5 style="color: aliceblue;">Sinopse:</h5>
-                        <p id="modal-movie-synopsis" class="bold" style="color: rgb(255, 255, 255);"></p>
-                        <h5 style="color: aliceblue;">Avaliação:</h5>
-                        <div id="modal-movie-rating" class="star-rating"></div>
-                        <p class="bold" style="color: white;" id="modal-movie-duration"></p>
-                        <h5 style="color: aliceblue;">Horários:</h5>
-                        <div id="modal-movie-horarios" class="d-flex flex-wrap gap-2">
-                            <div id="modal-horario1" class="horario-box"></div>
-                            <div id="modal-horario2" class="horario-box"></div>
-                            <div id="modal-horario3" class="horario-box"></div>
-                            <div id="modal-horario4" class="horario-box"></div>
-                        </div>
-                    </div>
-                </div>
-            </div>
+  <section class="site-container section-block" id="programacao">
+    <div class="section-header">
+      <div>
+        <h2 class="section-title">
+          {% if active_category %}
+            Em cartaz: {{ active_category.category_name }}
+          {% else %}
+            Filmes em cartaz
+          {% endif %}
+        </h2>
+        <p class="section-sub tabular">
+          {{ movies|length }} {% if movies|length == 1 %}filme disponível{% else %}filmes disponíveis{% endif %} para reserva hoje
+        </p>
+      </div>
+
+      {% if categories %}
+        <div class="filter-bar" role="navigation" aria-label="Filtrar por gênero">
+          <a href="{% url 'home' %}#programacao" class="filter-chip {% if not active_category %}is-active{% endif %}">Todos</a>
+          {% for cat in categories %}
+            <a
+              href="{% url 'home' %}?categoria={{ cat.uid }}#programacao"
+              class="filter-chip {% if active_category and active_category.uid == cat.uid %}is-active{% endif %}"
+            >
+              {{ cat.category_name }}
+            </a>
+          {% endfor %}
         </div>
+      {% endif %}
     </div>
-</div>
 
+    {% if movies %}
+      <div class="poster-grid">
+        {% for movie in movies %}
+          <article class="poster-card" data-testid="movie-card">
+            <a href="{% url 'movie_detail' movie.uid %}" class="poster-link">
+              <img
+                src="{{ movie.images }}"
+                alt="Pôster de {{ movie.movie_name }}"
+                loading="lazy"
+                onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';"
+              >
+              <div class="poster-fallback" style="display:none;">
+                <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                  <rect x="2" y="4" width="20" height="16" rx="2"/>
+                  <path d="M7 4v16M17 4v16"/>
+                </svg>
+                <span>{{ movie.movie_name }}</span>
+              </div>
+            </a>
 
-<script>
-document.addEventListener('DOMContentLoaded', (event) => {
-    const movieImages = document.querySelectorAll('.movie-image');
-    const modalTitle = document.getElementById('movieModalLabel');
-    const modalImage = document.getElementById('modal-movie-image');
-    const modalSynopsis = document.getElementById('modal-movie-synopsis');
-    const modalRating = document.getElementById('modal-movie-rating');
-    const modalDuration = document.getElementById('modal-movie-duration');
-    const modalHorarios = [
-        document.getElementById('modal-horario1'),
-        document.getElementById('modal-horario2'),
-        document.getElementById('modal-horario3'),
-        document.getElementById('modal-horario4')
-    ];
+            <div class="poster-info">
+              <h3 class="poster-title">
+                <a href="{% url 'movie_detail' movie.uid %}">{{ movie.movie_name }}</a>
+              </h3>
 
-    movieImages.forEach(image => {
-        image.addEventListener('click', function () {
-            const rating = parseInt(this.getAttribute('data-rating')); 
-            const maxRating = 5;
+              <div class="poster-meta">
+                <span>{{ movie.category.category_name }} · {{ movie.get_duration_display }}</span>
+                <span class="poster-price">R$ {{ movie.price }},00</span>
+              </div>
 
-            modalTitle.innerText = this.getAttribute('data-title');
-            modalImage.src = this.src;
-            modalSynopsis.innerText = this.getAttribute('data-synopsis');
+              {% if movie.showtimes %}
+                <div class="poster-showtimes" aria-label="Horários de {{ movie.movie_name }}">
+                  {% for slot in movie.showtimes %}
+                    <a href="{% url 'add-cart' movie.uid %}?showtime={{ slot|urlencode }}" class="showtime-pill">{{ slot }}</a>
+                  {% endfor %}
+                </div>
+              {% endif %}
 
-            // Generate star rating dynamically
-            modalRating.innerHTML = '';
-            for (let i = 1; i <= maxRating; i++) {
-                const starSpan = document.createElement('span');
-                starSpan.classList.add('star');
-                if (i <= rating) {
-                    starSpan.classList.add('filled');
-                }
-                starSpan.innerHTML = '&#9733;';
-                modalRating.appendChild(starSpan);
-            }
+              <div class="poster-actions">
+                <a href="{% url 'movie_detail' movie.uid %}" class="btn btn-secondary btn-sm" style="flex:1;">Ver sessões</a>
+                <a href="{% url 'add-cart' movie.uid %}" class="btn btn-primary btn-sm" style="flex:1;" data-testid="buy-movie-btn">Comprar</a>
+              </div>
+            </div>
+          </article>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="empty-state">
+        <h2>Nenhum filme neste gênero no momento</h2>
+        <p>
+          {% if active_category %}
+            Não há sessões cadastradas em "{{ active_category.category_name }}". Veja toda a programação disponível.
+          {% else %}
+            A programação ainda não possui filmes cadastrados. Se você é administrador, adicione o primeiro filme pelo painel.
+          {% endif %}
+        </p>
+        {% if active_category %}
+          <a href="{% url 'home' %}" class="btn btn-primary">Ver todos os filmes</a>
+        {% elif request.user.is_staff %}
+          <a href="{% url 'cadastro_filme' %}" class="btn btn-primary">Cadastrar filme</a>
+        {% endif %}
+      </div>
+    {% endif %}
+  </section>
 
-            modalDuration.innerText = 'Duração: ' + this.getAttribute('data-duration');
+  {% if comidas %}
+    <section class="site-container section-block" aria-label="Bomboniere">
+      <div class="section-header">
+        <div>
+          <h2 class="section-title">Bomboniere</h2>
+          <p class="section-sub">Adicione combos e pipoca na etapa de escolha de assentos</p>
+        </div>
+      </div>
 
-            // Set movie horarios
-            for (let i = 0; i < modalHorarios.length; i++) {
-                const horario = this.getAttribute('data-horario' + (i + 1));
-                modalHorarios[i].innerText = horario ? horario : '';
-                modalHorarios[i].style.display = horario ? 'block' : 'none';
-            }
-        });
-    });
-});
-</script>
-
-
+      <div class="bomboniere-grid">
+        {% for comida in comidas %}
+          <div class="snack-row">
+            <div class="snack-thumb">
+              {% if comida.imagem %}
+                <img src="{{ comida.imagem.url }}" alt="{{ comida.nome }}" loading="lazy" onerror="this.style.display='none';">
+              {% else %}
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+                  <path d="M18 8h1a4 4 0 0 1 0 8h-1M2 8h16v9a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V8zM6 1v3M10 1v3M14 1v3"/>
+                </svg>
+              {% endif %}
+            </div>
+            <div class="snack-info">
+              <div class="snack-name">{{ comida.nome }}</div>
+              <div class="snack-price">R$ {{ comida.preco|floatformat:2 }}</div>
+            </div>
+          </div>
+        {% endfor %}
+      </div>
+    </section>
+  {% endif %}
 {% endblock %}

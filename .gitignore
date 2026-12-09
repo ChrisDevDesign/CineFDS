@@ -56,3 +56,5 @@ build/
 dist/
 *.egg-info/
 staticfiles/
+CineFds/media/
+media/

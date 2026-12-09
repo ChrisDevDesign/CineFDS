@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+
+{% block title %}{% block admin_title %}Painel Administrativo{% endblock %} — CineFDS{% endblock %}
+
+{% block start %}
+<div class="site-container">
+  <div class="admin-shell">
+    <aside class="admin-sidebar" aria-label="Menu administrativo">
+      <a href="{% url 'pagina_adm' %}" class="admin-nav-link {% if request.resolver_match.url_name == 'pagina_adm' %}is-active{% endif %}">Visão geral</a>
+      <a href="{% url 'lista_filmes' %}" class="admin-nav-link {% if request.resolver_match.url_name == 'lista_filmes' %}is-active{% endif %}">Filmes em cartaz</a>
+      <a href="{% url 'cadastro_filme' %}" class="admin-nav-link {% if request.resolver_match.url_name == 'cadastro_filme' %}is-active{% endif %}">Cadastrar filme</a>
+      <a href="{% url 'editar_filme' %}" class="admin-nav-link {% if request.resolver_match.url_name == 'editar_filme' %}is-active{% endif %}">Editar filme</a>
+      <a href="{% url 'remover_filme' %}" class="admin-nav-link {% if request.resolver_match.url_name == 'remover_filme' %}is-active{% endif %}">Remover filme</a>
+      <a href="{% url 'adicionar_genero' %}" class="admin-nav-link {% if request.resolver_match.url_name == 'adicionar_genero' or request.resolver_match.url_name == 'remover_genero' %}is-active{% endif %}">Gêneros</a>
+      <a href="{% url 'adicionar_comida' %}" class="admin-nav-link {% if request.resolver_match.url_name == 'adicionar_comida' or request.resolver_match.url_name == 'remover_comida' %}is-active{% endif %}">Bomboniere</a>
+      <a href="{% url 'home' %}" class="admin-nav-link" style="margin-top:0.5rem; border-top:1px solid var(--border-subtle); padding-top:0.85rem;">Voltar ao site</a>
+    </aside>
+
+    <section>
+      {% block admin_content %}{% endblock %}
+    </section>
+  </div>
+</div>
+{% endblock %}

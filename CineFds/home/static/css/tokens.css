@@ -1,0 +1,53 @@
+/* ==========================================================================
+   CineFDS — Design Tokens (Bilheteria & Cartaz Contemporâneo)
+   ========================================================================== */
+
+:root {
+  /* Superfícies: sala escura quente (carvão, sem preto puro nem azul neon) */
+  --bg-auditorium: #121110;
+  --bg-surface: #1c1a18;
+  --bg-elevated: #262320;
+  --bg-hover: #302c28;
+  --bg-inset: #161413;
+
+  /* Bordas */
+  --border-subtle: #2e2a26;
+  --border-strong: #46403a;
+
+  /* Tipografia e contraste (WCAG AA+) */
+  --ink-primary: #f3efe6;
+  --ink-secondary: #cbc4b8;
+  --ink-muted: #9d9589;
+  --ink-on-accent: #15120d;
+
+  /* Acentos de bilheteria e sala */
+  --accent-marquee: #d9a13b;
+  --accent-marquee-hover: #e6b353;
+  --accent-marquee-soft: rgba(217, 161, 59, 0.14);
+
+  --accent-curtain: #c43b31;
+  --accent-curtain-hover: #d84a40;
+  --accent-curtain-soft: rgba(196, 59, 49, 0.15);
+
+  --status-ok: #5ea36d;
+  --status-ok-soft: rgba(94, 163, 109, 0.15);
+
+  /* Fontes */
+  --font-display: 'Barlow Condensed', 'Oswald', sans-serif;
+  --font-body: 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+
+  /* Escala de espaçamento e forma */
+  --radius-xs: 3px;
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --container-max: 1200px;
+
+  /* Profundidade contida */
+  --shadow-poster: 0 14px 32px rgba(0, 0, 0, 0.45);
+  --shadow-panel: 0 8px 24px rgba(0, 0, 0, 0.32);
+
+  /* Movimento */
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --dur-fast: 150ms;
+  --dur-base: 220ms;
+}

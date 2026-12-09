@@ -1,64 +1,65 @@
-{% load static %}
-<body style="background-color: rgb(4, 10, 29); margin: 0;">
+{% extends "base_admin.html" %}
 
-  <nav class="navbar navbar-dark justify-content-start" style="background-color:rgb(5, 101, 255); padding: 0;">
-    <div class="nav-content" style="padding-left: 10px; display: flex; align-items: center;">
-      <a href="{% url 'pagina_adm' %}" class="navbar-brand" style="text-decoration: none; display: flex; align-items: center; background-color: rgb(0, 48, 126); border-radius: 5px; padding: 5px; width: 140px; height: 45px;" >
-        <svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" fill="white" class="bi bi-arrow-left" viewBox="0 0 16 16">
-          <path fill-rule="evenodd" d="M10.354 11.354a.5.5 0 0 0 0-.708L7.707 8l2.647-2.646a.5.5 0 0 0-.708-.708l-3 3a.5.5 0 0 0 0 .708l3 3a.5.5 0 0 0 .708 0z"/>
-        </svg>
-        <span style="font-size: 24px; color: white; margin-left: 5px;">Voltar</span>
-      </a>
-    </div>
-  </nav>
+{% block admin_title %}Bomboniere{% endblock %}
 
-{% block start %}
-    <title>Adicionar Comida</title>
-    <style>
-      body {
-          background-color: #333; 
-          color: #fff; 
-          font-family: Arial, sans-serif; 
-      }
-      form {
-          max-width: 400px; 
-          margin: 0 auto; 
-          color: #fff
-      }
-      input[type="text"], input[type="number"], input[type="file"] {
-          width: 100%;
-          padding: 10px;
-          margin-bottom: 10px;
-          border: 1px solid #fff; 
-          background-color: #fff; 
-          color: #000; 
-          border-radius: 10px; 
-          box-shadow: 0 0 5px rgba(0, 0, 0, 0.1); 
-      }
-      button[type="submit"] {
-          padding: 10px 20px;
-          background-color: #007bff; 
-          color: #fff; 
-          border: none;
-          cursor: pointer;
-          border-radius: 10px;
-          box-shadow: 0 0 5px rgba(0, 0, 0, 0.1);
-      }
-      button[type="submit"]:hover {
-          background-color: #0056b3; 
-      }
-  </style>
-  <div class="container-fluid mt-4 d-flex justify-content-center">
-    <div class="col-md-6">
-      <br>
-      <h1 style="color: aliceblue; text-align: center;">Adicionar Comida</h1>
-      <br>
-      <form method="post" enctype="multipart/form-data">
-          {% csrf_token %}
-          {{ form.as_p }}
-        <button type="submit">Salvar</button>
-      </form>
-    </div>
+{% block admin_content %}
+<div style="display:flex; flex-direction:column; gap:1.5rem;">
+  <div class="panel">
+    <h1 style="font-size:2.1rem; margin-bottom:0.35rem;">Bomboniere</h1>
+    <p class="field-hint" style="margin-bottom:1.25rem;">Adicione pipocas, bebidas e combos oferecidos na etapa de escolha de assentos.</p>
+
+    <form method="post" enctype="multipart/form-data" class="form-stack">
+      {% csrf_token %}
+      <div class="form-grid-2">
+        <div class="field-group">
+          <label for="{{ form.nome.id_for_label }}" class="field-label">{{ form.nome.label }}</label>
+          {{ form.nome }}
+          {{ form.nome.errors }}
+        </div>
+        <div class="field-group">
+          <label for="{{ form.preco.id_for_label }}" class="field-label">{{ form.preco.label }}</label>
+          {{ form.preco }}
+          {{ form.preco.errors }}
+        </div>
+      </div>
+
+      <div class="field-group">
+        <label for="{{ form.imagem.id_for_label }}" class="field-label">{{ form.imagem.label }}</label>
+        {{ form.imagem }}
+        {{ form.imagem.errors }}
+      </div>
+
+      <button type="submit" class="btn btn-primary">Adicionar item</button>
+    </form>
   </div>
 
+  {% if comidas %}
+    <div class="data-table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Item</th>
+            <th>Preço</th>
+            <th>Ação</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for comida in comidas %}
+            <tr>
+              <td style="font-weight:600;">{{ comida.nome }}</td>
+              <td class="tabular">R$ {{ comida.preco|floatformat:2 }}</td>
+              <td>
+                <form method="post" action="{% url 'remover_comida' %}" onsubmit="return confirm('Remover &quot;{{ comida.nome|escapejs }}&quot; da bomboniere?')">
+                  {% csrf_token %}
+                  <input type="hidden" name="comida" value="{{ comida.id }}">
+                  <button type="submit" class="btn btn-danger-outline btn-sm">Remover</button>
+                </form>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% endif %}
+</div>
 {% endblock %}

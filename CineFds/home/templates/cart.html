@@ -1,115 +1,137 @@
 {% extends "base.html" %}
-{% load static %}
+
+{% block title %}Carrinho — CineFDS{% endblock %}
+
 {% block start %}
-<style>
-.quantity-container {
-    display: flex;
-    align-items: center;
-}
+<div class="site-container">
+  <ol class="checkout-steps" aria-label="Etapas da compra">
+    <li class="checkout-step is-current"><span class="checkout-step-num">1</span> Ingressos</li>
+    <li class="checkout-step"><span class="checkout-step-num">2</span> Assentos e bomboniere</li>
+    <li class="checkout-step"><span class="checkout-step-num">3</span> Pagamento</li>
+    <li class="checkout-step"><span class="checkout-step-num">4</span> Ingresso</li>
+  </ol>
 
-.quantity-container .btn {
-    font-size: 1.3rem; 
-    padding: 0.2rem 0.4rem;
-}
+  {% if items %}
+    <div class="checkout-grid">
+      <div class="panel">
+        <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:1rem; padding-bottom:1rem; border-bottom:1px solid var(--border-subtle);">
+          <div>
+            <h1 style="font-size:2rem;">Seus ingressos</h1>
+            {% if primary_movie %}
+              <p class="field-hint">{{ primary_movie.movie_name }} · Sessão {{ current_showtime }}</p>
+            {% endif %}
+          </div>
 
-.quantity-container .btn-group {
-    display: flex;
-}
+          {% if primary_movie and primary_movie.showtimes %}
+            <form method="post" action="{% url 'update_cart_item' items.0.uid %}" style="display:flex; align-items:center; gap:0.5rem;">
+              {% csrf_token %}
+              <input type="hidden" name="action" value="set_showtime">
+              <label for="cart-showtime" class="field-label" style="margin:0;">Horário:</label>
+              <select id="cart-showtime" name="showtime" class="field-input" style="width:auto; padding:0.4rem 0.65rem;" onchange="this.form.submit()">
+                {% for slot in primary_movie.showtimes %}
+                  <option value="{{ slot }}" {% if slot == current_showtime %}selected{% endif %}>{{ slot }}</option>
+                {% endfor %}
+              </select>
+            </form>
+          {% endif %}
+        </div>
 
-.quantity-container .btn-group .btn {
-    margin-right: 0.5rem;
-    flex: 1;
-}
+        <div>
+          {% for item in items %}
+            <div class="cart-item-row" data-testid="cart-item">
+              <div class="cart-poster">
+                <img src="{{ item.movie.images }}" alt="{{ item.movie.movie_name }}" onerror="this.style.display='none';">
+              </div>
 
-.quantity-container .btn-group .btn:last-child {
-    margin-right: 0;
-}
-</style>
-<div class="container card shadow-lg mt-5" style="background-color: rgb(33 38 45);">
-    <table class="table">
-        <thead>
-            <tr style="color: aliceblue;">
-                <th scope="col"></th>
-                <th scope="col"></th>
-                <th scope="col">Quantidade</th>
-                <th scope="col">Valor</th>
-                <th scope="col">Nome do Filme</th>
-                <th scope="col">Assistir</th>
-            </tr>
-        </thead>
-        <tbody>
-            {% for cartItem in carts.cart_items.all %}
-            <tr>
-                <th scope="row">{{ forloop.counter }}</th>
-                <td><a href="{% url 'remove_cart' cartItem.uid %}" class="btn btn-danger">Remover</a></td>
-                <td class="quantity-container">
-                    <div class="btn-group" role="group">
-                        <button type="button" class="btn btn-outline-secondary quantity-btn" data-quantity="1" data-unit-price="{{ cartItem.movie.price }}">Inteira</button>
-                        <button type="button" class="btn btn-outline-secondary quantity-btn" data-quantity="0.5" data-unit-price="{{ cartItem.movie.price }}">Meia</button>
-                    </div>
-                </td>
-                <td style="color: aliceblue;"><p class="price">R$ {{ cartItem.movie.price }}</p></td>
-                <td>
-                    <h5 style="color: aliceblue;">{{ cartItem.movie.movie_name }}</h5>
-                </td>
-                <td><a href="#" class="btn btn-warning btn-finalize">Finalizar a compra</a></td>
-            </tr>
-            {% endfor %}
-        </tbody>
-    </table>
+              <div>
+                <h2 style="font-size:1.45rem;">{{ item.movie.movie_name }}</h2>
+                <div class="field-hint tabular">
+                  {{ item.movie.category.category_name }} · Sessão {{ item.showtime|default:"Sessão única" }} · Unitário R$ {{ item.unit_price|floatformat:2 }}
+                </div>
+
+                <div class="cart-controls">
+                  <div class="segmented" role="group" aria-label="Tipo de ingresso">
+                    <form method="post" action="{% url 'update_cart_item' item.uid %}">
+                      {% csrf_token %}
+                      <input type="hidden" name="action" value="set_type">
+                      <input type="hidden" name="ticket_type" value="inteira">
+                      <button type="submit" class="{% if item.ticket_type == 'inteira' %}is-active{% endif %}">Inteira</button>
+                    </form>
+                    <form method="post" action="{% url 'update_cart_item' item.uid %}">
+                      {% csrf_token %}
+                      <input type="hidden" name="action" value="set_type">
+                      <input type="hidden" name="ticket_type" value="meia">
+                      <button type="submit" class="{% if item.ticket_type == 'meia' %}is-active{% endif %}">Meia</button>
+                    </form>
+                  </div>
+
+                  <div class="qty-control">
+                    <form method="post" action="{% url 'update_cart_item' item.uid %}">
+                      {% csrf_token %}
+                      <input type="hidden" name="action" value="dec">
+                      <button type="submit" class="qty-btn" aria-label="Diminuir quantidade">−</button>
+                    </form>
+                    <span class="qty-value" data-testid="item-qty">{{ item.quantity }}</span>
+                    <form method="post" action="{% url 'update_cart_item' item.uid %}">
+                      {% csrf_token %}
+                      <input type="hidden" name="action" value="inc">
+                      <button type="submit" class="qty-btn" aria-label="Aumentar quantidade">+</button>
+                    </form>
+                  </div>
+
+                  <a href="{% url 'remove_cart' item.uid %}" class="btn btn-danger-outline btn-sm">Remover</a>
+                </div>
+              </div>
+
+              <div style="text-align:right;">
+                <div class="poster-price" style="font-size:1.15rem;">R$ {{ item.subtotal|floatformat:2 }}</div>
+              </div>
+            </div>
+          {% endfor %}
+        </div>
+
+        {% if primary_movie %}
+          <div style="margin-top:1.15rem; display:flex; flex-wrap:wrap; gap:0.6rem;">
+            <a href="{% url 'movie_detail' primary_movie.uid %}" class="btn btn-ghost btn-sm">Adicionar mais ingressos (Inteira ou Meia)</a>
+            <a href="{% url 'home' %}" class="btn btn-ghost btn-sm">Trocar de filme</a>
+          </div>
+        {% endif %}
+      </div>
+
+      <aside class="panel panel-sticky" aria-label="Resumo do pedido">
+        <h2 style="font-size:1.65rem;">Resumo da reserva</h2>
+        <div class="summary-list">
+          <div class="summary-row">
+            <span>Ingressos ({{ total_tickets }})</span>
+            <span class="tabular">R$ {{ tickets_subtotal|floatformat:2 }}</span>
+          </div>
+          {% if food_items %}
+            <div class="summary-row">
+              <span>Bomboniere</span>
+              <span class="tabular">R$ {{ foods_subtotal|floatformat:2 }}</span>
+            </div>
+          {% endif %}
+        </div>
+
+        <div class="summary-total">
+          <span>Total estimado</span>
+          <span class="summary-total-value">R$ {{ total_price|floatformat:2 }}</span>
+        </div>
+
+        <a href="{% url 'escolha_acento' %}" class="btn btn-primary btn-lg btn-full" data-testid="btn-choose-seats">
+          Escolher assentos
+        </a>
+        <p class="field-hint" style="margin-top:0.75rem; text-align:center;">
+          Você poderá selecionar {{ total_tickets }} {% if total_tickets == 1 %}poltrona{% else %}poltronas{% endif %} e adicionar combos na próxima etapa.
+        </p>
+      </aside>
+    </div>
+  {% else %}
+    <div class="empty-state">
+      <h1>Seu carrinho está vazio</h1>
+      <p>Escolha um filme e horário na programação para reservar suas poltronas.</p>
+      <a href="{% url 'home' %}" class="btn btn-primary btn-lg">Ver filmes em cartaz</a>
+    </div>
+  {% endif %}
 </div>
-
-<script>
-    function calculateTotalPrice(quantity, unitPrice) {
-        return (quantity * unitPrice).toFixed(2);
-    }
-
-    document.addEventListener('DOMContentLoaded', function () {
-        const quantityButtons = document.querySelectorAll('.quantity-btn');
-        const priceElements = document.querySelectorAll('.price');
-
-        quantityButtons.forEach(button => {
-            button.addEventListener('click', function () {
-                let quantity = parseFloat(this.dataset.quantity);
-                let unitPrice = parseFloat(this.dataset.unitPrice);
-                let totalPrice = calculateTotalPrice(quantity, unitPrice);
-                this.closest('tr').querySelector('.price').textContent = `R$ ${totalPrice}`;
-
-                this.closest('.btn-group').querySelectorAll('.quantity-btn').forEach(btn => {
-                    btn.classList.remove('btn-primary');
-                    btn.classList.add('btn-outline-secondary');
-                });
-                this.classList.remove('btn-outline-secondary');
-                this.classList.add('btn-primary');
-            });
-        });
-
-        document.querySelectorAll('.btn-finalize').forEach(button => {
-            button.addEventListener('click', function(event) {
-                const ticketData = [];
-                let totalTickets = 0;
-                let anySelected = false;
-
-                document.querySelectorAll('.btn-primary').forEach((btn, index) => {
-                    const quantity = parseFloat(btn.dataset.quantity);
-                    const price = parseFloat(btn.dataset.unitPrice);
-                    const movieName = document.querySelectorAll('h5')[index].textContent;
-
-                    totalTickets += quantity;
-                    ticketData.push({ movieName, quantity, price });
-                    anySelected = true;
-                });
-
-                if (!anySelected) {
-                    alert('Por favor, selecione pelo menos um ingresso "Inteira" ou "Meia".');
-                    event.preventDefault();
-                } else {
-                    localStorage.setItem('ticketData', JSON.stringify(ticketData));
-                    localStorage.setItem('totalTickets', totalTickets);
-                    window.location.href = "{% url 'escolha_acento' %}";
-                }
-            });
-        });
-    });
-</script>
 {% endblock %}

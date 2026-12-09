@@ -1,160 +1,63 @@
-<!DOCTYPE html>
-<html lang="pt-BR">
+{% extends "base.html" %}
 
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Página do Usuário</title>
-    <style>
-        body {
-            background-color: rgb(4, 10, 29);
-            color: #fff;
-            font-family: Arial, sans-serif;
-            margin: 0;
-        }
+{% block title %}Minha conta — CineFDS{% endblock %}
 
-        .navbar {
-            background-color: rgb(5, 101, 255);
-            padding: 0;
-        }
+{% block start %}
+<div class="site-container">
+  <div class="account-grid">
+    <section class="panel">
+      <h1 style="font-size:2rem; margin-bottom:0.35rem;">Meus ingressos</h1>
+      <p class="field-hint" style="margin-bottom:1.25rem;">Histórico das suas reservas confirmadas no CineFDS.</p>
 
-        .navbar .nav-content {
-            padding-left: 10px;
-            display: flex;
-            align-items: center;
-        }
-
-        .navbar .navbar-brand {
-            text-decoration: none;
-            display: flex;
-            align-items: center;
-            background-color: rgb(0, 48, 126);
-            border-radius: 5px;
-            padding: 5px;
-            width: 140px;
-            height: 45px;
-        }
-
-        .navbar .navbar-brand svg {
-            margin-right: 5px;
-        }
-
-        h1 {
-            color: aliceblue;
-            text-align: center;
-        }
-
-        form {
-            max-width: 400px;
-            margin: 0 auto;
-        }
-
-        input[type="text"], input[type="email"], input[type="password"], input[type="file"] {
-            width: 100%;
-            padding: 10px;
-            margin-bottom: 10px;
-            border: 1px solid #fff;
-            background-color: #fff;
-            color: #000;
-            border-radius: 10px;
-            box-shadow: 0 0 5px rgba(0, 0, 0, 0.1);
-        }
-
-        button[type="submit"] {
-            padding: 10px 20px;
-            background-color: #007bff;
-            color: #fff;
-            border: none;
-            cursor: pointer;
-            border-radius: 10px;
-            box-shadow: 0 0 5px rgba(0, 0, 0, 0.1);
-        }
-
-        button[type="submit"]:hover {
-            background-color: #0056b3;
-        }
-
-            .btn-avaliar {
-        padding: 10px 20px;
-        background-color: #007bff;
-        color: #fff;
-        border: none;
-        cursor: pointer;
-        border-radius: 10px;
-        box-shadow: 0 0 5px rgba(0, 0, 0, 0.1);
-        text-decoration: none; 
-        display: inline-block; 
-    }
-
-    .btn-avaliar:hover {
-        background-color: #0056b3;
-    }
-
-        .icon-container {
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            margin-top: 20px;
-            cursor: pointer;
-        }
-
-        .icon-container svg {
-            width: 100px;
-            height: 100px;
-            fill: black;
-        }
-
-        .tickets-container {
-            margin-top: 30px;
-            text-align: center;
-        }
-    </style>
-</head>
-
-<body>
-    <nav class="navbar navbar-dark justify-content-start">
-        <div class="nav-content">
-            <a href="{% url 'home' %}" class="navbar-brand">
-                <svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" fill="white" class="bi bi-arrow-left" viewBox="0 0 16 16">
-                    <path fill-rule="evenodd" d="M10.354 11.354a.5.5 0 0 0 0-.708L7.707 8l2.647-2.646a.5.5 0 0 0-.708-.708l-3 3a.5.5 0 0 0 0 .708l3 3a.5.5 0 0 0 .708 0z"/>
-                </svg>
-                <span style="font-size: 24px; color: white;">Voltar</span>
-            </a>
-        </div>
-    </nav>
-
-    <div class="container-fluid mt-4 d-flex justify-content-center">
-        <div class="col-md-6">
-            <br>
-            <div class="icon-container">
-                <label for="profile-picture" style="cursor: pointer;">
-                    <svg width="100" height="100" viewBox="0 0 24 24" fill="black" xmlns="http://www.w3.org/2000/svg">
-                        <path d="M12 12c2.209 0 4-1.791 4-4s-1.791-4-4-4-4 1.791-4 4 1.791 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z" fill="black"/>
-                    </svg>
-                    <input type="file" id="profile-picture" name="profile-picture" accept="image/*" style="display: none;">
-                </label>
+      {% if orders %}
+        <div class="order-list">
+          {% for order in orders %}
+            <div class="order-card">
+              <div>
+                <div style="font-family:var(--font-display); font-size:1.4rem; line-height:1.1;">{{ order.movie_name_snapshot }}</div>
+                <div class="field-hint tabular" style="margin-top:0.25rem;">
+                  Código {{ order.code }} · Sessão {{ order.showtime }} · Assentos {{ order.seats_summary }}
+                </div>
+                <div class="field-hint tabular">
+                  {{ order.tickets_summary }}{% if order.foods_summary %} · {{ order.foods_summary }}{% endif %}
+                </div>
+              </div>
+              <div style="display:flex; align-items:center; gap:0.85rem;">
+                <span class="poster-price">R$ {{ order.total_amount|floatformat:2 }}</span>
+                <a href="{% url 'order_ticket' order.code %}" class="btn btn-secondary btn-sm">Ver ingresso</a>
+              </div>
             </div>
-            <h1>Página do Usuário</h1>
-            <br>
-            <form method="post" enctype="multipart/form-data" action="{% url 'usuario' %}">
-                {% csrf_token %}
-                <div class="form-group">
-                    <label for="username">Nome de Usuário:</label>
-                    <input type="text" id="username" name="username" value="{{ user.username }}">
-                </div>
-                <div class="form-group">
-                    <label for="email">Email:</label>
-                    <input type="email" id="email" name="email" value="{{ user.email }}">
-                </div>
-                <div class="form-group">
-                    <label for="password">Senha:</label>
-                    <input type="password" id="password" name="password">
-                </div>
-                <button type="submit">Salvar</button>
-            </form>
-
+          {% endfor %}
         </div>
-    </div>
-</body>
+      {% else %}
+        <div class="empty-state" style="padding:2rem 1rem;">
+          <h2>Nenhum ingresso emitido ainda</h2>
+          <p>Quando você concluir uma reserva, o ingresso digital ficará salvo aqui.</p>
+          <a href="{% url 'home' %}" class="btn btn-primary btn-sm">Explorar filmes em cartaz</a>
+        </div>
+      {% endif %}
+    </section>
 
-</html>
+    <section class="panel">
+      <h2 style="font-size:1.75rem; margin-bottom:0.35rem;">Dados da conta</h2>
+      <p class="field-hint" style="margin-bottom:1.25rem;">Atualize seu usuário, e-mail ou senha.</p>
+
+      <form method="post" action="{% url 'usuario' %}" class="form-stack">
+        {% csrf_token %}
+        {% for field in form %}
+          <div class="field-group">
+            <label for="{{ field.id_for_label }}" class="field-label">{{ field.label }}</label>
+            {{ field }}
+            {% if field.errors %}
+              <ul class="errorlist">
+                {% for err in field.errors %}<li>{{ err }}</li>{% endfor %}
+              </ul>
+            {% endif %}
+          </div>
+        {% endfor %}
+        <button type="submit" class="btn btn-primary btn-full">Salvar alterações</button>
+      </form>
+    </section>
+  </div>
+</div>
+{% endblock %}

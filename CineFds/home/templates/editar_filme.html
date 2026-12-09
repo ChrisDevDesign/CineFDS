@@ -1,170 +1,105 @@
-<!DOCTYPE html>
-<html lang="pt-br">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Editar Filme</title>
-    <style>
-        body {
-            background-color: rgb(4, 10, 29);
-            color: #fff;
-            font-family: Arial, sans-serif;
-            margin: 0;
-        }
+{% extends "base_admin.html" %}
 
-        .navbar {
-            background-color: rgb(5, 101, 255);
-            padding: 0;
-        }
+{% block admin_title %}Editar Filme{% endblock %}
 
-        .navbar .nav-content {
-            padding-left: 10px;
-            display: flex;
-            align-items: center;
-        }
+{% block admin_content %}
+<div style="display:flex; flex-direction:column; gap:1.5rem;">
+  <div class="panel">
+    <h1 style="font-size:2.1rem; margin-bottom:0.35rem;">Editar filme</h1>
+    <p class="field-hint" style="margin-bottom:1.1rem;">Selecione um título abaixo para alterar seus dados e sessões.</p>
 
-        .navbar .navbar-brand {
-            text-decoration: none;
-            display: flex;
-            align-items: center;
-            background-color: rgb(0, 48, 126);
-            border-radius: 5px;
-            padding: 5px;
-            width: 140px;
-            height: 45px;
-        }
-
-        .navbar .navbar-brand svg {
-            margin-right: 5px;
-        }
-
-        h1, h2 {
-            color: aliceblue;
-            text-align: center;
-        }
-
-        .list-container-wrapper {
-            max-width: 500px;
-            margin: 0 auto;
-            padding: 10px;
-            background-color: rgb(5, 45, 100);
-            border-radius: 10px;
-        }
-
-        .list-container {
-            max-width: 100%;
-            margin: 0 auto;
-            list-style-type: none;
-            padding: 0;
-        }
-
-        .list-container li {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            background-color: #0056b3;
-            padding: 10px;
-            margin-bottom: 10px;
-            border-radius: 5px;
-            height: 25px;
-        }
-
-        .list-container li span {
-            flex-grow: 1;
-        }
-
-        .list-container li form {
-            margin-left: auto;
-        }
-
-        .list-container li button {
-            background-color: #ff0000;
-            color: #fff;
-            border: none;
-            padding: 5px 10px;
-            border-radius: 5px;
-            cursor: pointer;
-        }
-
-        .list-container li button:hover {
-            background-color: #cc0000;
-        }
-
-        form {
-            max-width: 400px;
-            margin: 20px auto;
-            color: #fff;
-        }
-
-        input[type="text"], input[type="number"] {
-            width: 100%;
-            padding: 10px;
-            margin-bottom: 10px;
-            border: 1px solid #fff;
-            background-color: #fff;
-            color: #000;
-            border-radius: 10px;
-            box-shadow: 0 0 5px rgba(0, 0, 0, 0.1);
-        }
-
-        button[type="submit"] {
-            padding: 10px 20px;
-            background-color: #007bff;
-            color: #fff;
-            border: none;
-            cursor: pointer;
-            border-radius: 10px;
-            box-shadow: 0 0 5px rgba(0, 0, 0, 0.1);
-        }
-
-        button[type="submit"]:hover {
-            background-color: #0056b3;
-        }
-    </style>
-</head>
-<body>
-    <nav class="navbar navbar-dark justify-content-start">
-        <div class="nav-content">
-            <a href="{% url 'pagina_adm' %}" class="navbar-brand">
-                <svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" fill="white" class="bi bi-arrow-left" viewBox="0 0 16 16">
-                    <path fill-rule="evenodd" d="M10.354 11.354a.5.5 0 0 0 0-.708L7.707 8l2.647-2.646a.5.5 0 0 0-.708-.708l-3 3a.5.5 0 0 0 0 .708l3 3a.5.5 0 0 0 .708 0z"/>
-                </svg>
-                <span style="font-size: 24px; color: white;">Voltar</span>
-            </a>
-        </div>
-    </nav>
-
-    <h1>Lista de filmes para editar</h1>
-    
-    <div style="background-color: rgb(4, 10, 29);" class="list-container-wrapper">
-        <ul class="list-container">
-            {% if movies %}
-                {% for movie in movies %}
-                <li>
-                    <span>{{ movie.movie_name }}</span>
-                    <form method="get" action="{% url 'editar_filme' movie.uid %}">
-                        <button type="submit">Editar</button>
-                    </form>
-                </li>
-                {% endfor %}
-            {% else %}
-            <p>Não há filmes disponíveis.</p>
-            {% endif %}
-        </ul>
-    </div>
-
-    <h2>{% if selected_movie %}Editar Filme{% endif %}</h2>
-    <form method="POST">
-        {% csrf_token %}
-        {{ form.as_p }}
-        <button type="submit">{% if selected_movie %}Salvar Alterações{% endif %}</button>
-    </form>
-    {% if messages %}
-    <ul class="messages">
-        {% for message in messages %}
-        <li{% if message.tags %} class="{{ message.tags }}"{% endif %}>{{ message }}</li>
+    {% if movies %}
+      <div class="filter-bar">
+        {% for movie in movies %}
+          <a
+            href="{% url 'editar_filme' movie.uid %}"
+            class="filter-chip {% if selected_movie and selected_movie.uid == movie.uid %}is-active{% endif %}"
+          >
+            {{ movie.movie_name }}
+          </a>
         {% endfor %}
-    </ul>
+      </div>
+    {% else %}
+      <p class="field-hint">Não há filmes cadastrados.</p>
     {% endif %}
-</body>
-</html>
+  </div>
+
+  {% if selected_movie and form %}
+    <div class="panel">
+      <h2 style="font-size:1.75rem; margin-bottom:1.25rem;">Editando: {{ selected_movie.movie_name }}</h2>
+      <form method="post" class="form-stack">
+        {% csrf_token %}
+
+        <div class="form-grid-2">
+          <div class="field-group">
+            <label for="{{ form.movie_name.id_for_label }}" class="field-label">{{ form.movie_name.label }}</label>
+            {{ form.movie_name }}
+            {{ form.movie_name.errors }}
+          </div>
+          <div class="field-group">
+            <label for="{{ form.category.id_for_label }}" class="field-label">{{ form.category.label }}</label>
+            {{ form.category }}
+            {{ form.category.errors }}
+          </div>
+        </div>
+
+        <div class="form-grid-2">
+          <div class="field-group">
+            <label for="{{ form.price.id_for_label }}" class="field-label">{{ form.price.label }}</label>
+            {{ form.price }}
+            {{ form.price.errors }}
+          </div>
+          <div class="field-group">
+            <label for="{{ form.duration_minutes.id_for_label }}" class="field-label">{{ form.duration_minutes.label }}</label>
+            {{ form.duration_minutes }}
+            {{ form.duration_minutes.errors }}
+          </div>
+        </div>
+
+        <div class="form-grid-2">
+          <div class="field-group">
+            <label for="{{ form.images.id_for_label }}" class="field-label">{{ form.images.label }}</label>
+            {{ form.images }}
+            {{ form.images.errors }}
+          </div>
+          <div class="field-group">
+            <label for="{{ form.rating.id_for_label }}" class="field-label">{{ form.rating.label }}</label>
+            {{ form.rating }}
+            {{ form.rating.errors }}
+          </div>
+        </div>
+
+        <div class="field-group">
+          <label for="{{ form.sinopse.id_for_label }}" class="field-label">{{ form.sinopse.label }}</label>
+          {{ form.sinopse }}
+          {{ form.sinopse.errors }}
+        </div>
+
+        <div class="form-grid-4">
+          <div class="field-group">
+            <label for="{{ form.horario1.id_for_label }}" class="field-label">{{ form.horario1.label }}</label>
+            {{ form.horario1 }}
+          </div>
+          <div class="field-group">
+            <label for="{{ form.horario2.id_for_label }}" class="field-label">{{ form.horario2.label }}</label>
+            {{ form.horario2 }}
+          </div>
+          <div class="field-group">
+            <label for="{{ form.horario3.id_for_label }}" class="field-label">{{ form.horario3.label }}</label>
+            {{ form.horario3 }}
+          </div>
+          <div class="field-group">
+            <label for="{{ form.horario4.id_for_label }}" class="field-label">{{ form.horario4.label }}</label>
+            {{ form.horario4 }}
+          </div>
+        </div>
+
+        <div style="display:flex; gap:0.75rem; margin-top:0.5rem;">
+          <button type="submit" class="btn btn-primary">Salvar alterações</button>
+          <a href="{% url 'lista_filmes' %}" class="btn btn-ghost">Voltar à lista</a>
+        </div>
+      </form>
+    </div>
+  {% endif %}
+</div>
+{% endblock %}
