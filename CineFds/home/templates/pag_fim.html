@@ -15,7 +15,23 @@
     <article class="ticket-sheet" data-testid="digital-ticket">
       <div class="ticket-main">
         <div class="ticket-brand-row">
-          <span class="ticket-brand-name"><span translate="no">CineFDS</span> · Ingresso</span>
+          <span class="ticket-brand-name" style="display:inline-flex; align-items:center; gap:0.5rem;">
+            <svg width="28" height="22" viewBox="0 0 46 36" fill="none" aria-hidden="true">
+              <defs>
+                <mask id="ticket-stub-cut">
+                  <rect width="46" height="36" fill="black"/>
+                  <g transform="rotate(-7 23 18)">
+                    <rect x="4" y="6" width="38" height="24" rx="1.5" fill="white"/>
+                    <circle cx="4" cy="18" r="5" fill="black"/>
+                    <circle cx="42" cy="18" r="5" fill="black"/>
+                    <path d="M 29.4 13.7 A 7.6 7.6 0 1 0 29.4 22.3 L 26.2 20.5 A 3.9 3.9 0 1 1 26.2 15.5 Z" fill="black"/>
+                  </g>
+                </mask>
+              </defs>
+              <rect width="46" height="36" fill="#161412" mask="url(#ticket-stub-cut)"/>
+            </svg>
+            <span><span translate="no">CineFDS</span> · Ingresso</span>
+          </span>
           <span class="ticket-code-pill" translate="no">{{ order.code }}</span>
         </div>
 
