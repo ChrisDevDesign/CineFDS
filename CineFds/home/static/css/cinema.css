@@ -15,6 +15,12 @@ html {
   scrollbar-width: thin;
 }
 
+@media (pointer: fine) {
+  html {
+    overscroll-behavior: none;
+  }
+}
+
 body {
   margin: 0;
   min-height: 100vh;
@@ -28,6 +34,42 @@ body {
   line-height: 1.55;
   caret-color: var(--accent-marquee);
   -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: rgba(217, 161, 59, 0.25);
+}
+
+/* Skip link (WCAG 2.4.1) */
+.skip-link {
+  position: absolute;
+  top: -100px;
+  left: 1rem;
+  z-index: 100;
+  padding: 0.65rem 1.1rem;
+  border-radius: var(--radius-sm);
+  background-color: var(--accent-marquee);
+  color: var(--ink-on-accent);
+  font-weight: 700;
+  text-decoration: none;
+  transition: top var(--dur-fast) var(--ease-out);
+}
+
+.skip-link:focus {
+  top: 0.75rem;
+}
+
+/* Evita que o header sticky cubra elementos focados ou âncoras (WCAG 2.4.11) */
+:target,
+:focus {
+  scroll-margin-top: 88px;
+  scroll-margin-bottom: 48px;
+}
+
+a,
+button,
+input,
+select,
+textarea,
+label {
+  touch-action: manipulation;
 }
 
 ::selection {
@@ -424,7 +466,13 @@ p {
 .form-stack select:focus,
 .form-stack textarea:focus {
   border-color: var(--accent-marquee);
-  outline: none;
+  outline: 2px solid var(--accent-marquee);
+  outline-offset: 1px;
+}
+
+select option {
+  background-color: var(--bg-surface);
+  color: var(--ink-primary);
 }
 
 .field-hint {
@@ -492,8 +540,11 @@ p {
   border: 0;
   color: var(--ink-secondary);
   cursor: pointer;
-  padding: 0.2rem;
+  min-width: 32px;
+  min-height: 32px;
   display: inline-flex;
+  align-items: center;
+  justify-content: center;
   border-radius: var(--radius-xs);
 }
 
@@ -910,8 +961,8 @@ p {
 }
 
 .qty-btn {
-  width: 32px;
-  height: 32px;
+  width: 36px;
+  height: 36px;
   border-radius: var(--radius-xs);
   border: 1px solid var(--border-strong);
   background-color: var(--bg-elevated);
@@ -964,7 +1015,9 @@ p {
   font-weight: 600;
   cursor: pointer;
   font-variant-numeric: tabular-nums;
-  transition: all var(--dur-fast) var(--ease-out);
+  transition: background-color var(--dur-fast) var(--ease-out),
+    border-color var(--dur-fast) var(--ease-out),
+    color var(--dur-fast) var(--ease-out);
 }
 
 .radio-pill input:checked + span {
@@ -1009,7 +1062,9 @@ p {
   gap: 0.25rem;
   font-size: 0.85rem;
   font-weight: 600;
-  transition: all var(--dur-fast) var(--ease-out);
+  transition: background-color var(--dur-fast) var(--ease-out),
+    border-color var(--dur-fast) var(--ease-out),
+    color var(--dur-fast) var(--ease-out);
 }
 
 .star-btn:hover,
@@ -1286,8 +1341,15 @@ p {
 
 .seat-btn.is-occupied {
   background-color: #211918;
-  border-color: #3a2624;
-  color: #6b4c49;
+  background-image: repeating-linear-gradient(
+    -45deg,
+    rgba(169, 42, 34, 0.22) 0,
+    rgba(169, 42, 34, 0.22) 3px,
+    transparent 3px,
+    transparent 7px
+  );
+  border-color: #7d5450;
+  color: #bfa09c;
   cursor: not-allowed;
   text-decoration: line-through;
 }
@@ -1381,7 +1443,9 @@ p {
   font-size: 0.9rem;
   font-weight: 600;
   cursor: pointer;
-  transition: all var(--dur-fast) var(--ease-out);
+  transition: background-color var(--dur-fast) var(--ease-out),
+    border-color var(--dur-fast) var(--ease-out),
+    color var(--dur-fast) var(--ease-out);
 }
 
 .pay-option input:checked + label {
@@ -1462,9 +1526,9 @@ p {
 }
 
 .ticket-fact-label {
-  font-size: 0.76rem;
+  font-size: 0.78rem;
   font-weight: 600;
-  color: #5e574d;
+  color: #4a433a;
 }
 
 .ticket-fact-value {

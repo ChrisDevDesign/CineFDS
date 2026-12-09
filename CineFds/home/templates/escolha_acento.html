@@ -6,10 +6,10 @@
 {% block start %}
 <div class="site-container">
   <ol class="checkout-steps" aria-label="Etapas da compra">
-    <li class="checkout-step is-done"><span class="checkout-step-num">1</span> <a href="{% url 'cart' %}">Ingressos</a></li>
-    <li class="checkout-step is-current"><span class="checkout-step-num">2</span> Assentos e bomboniere</li>
-    <li class="checkout-step"><span class="checkout-step-num">3</span> Pagamento</li>
-    <li class="checkout-step"><span class="checkout-step-num">4</span> Ingresso</li>
+    <li class="checkout-step is-done"><span class="checkout-step-num" aria-hidden="true">1</span> <a href="{% url 'cart' %}">Ingressos</a></li>
+    <li class="checkout-step is-current" aria-current="step"><span class="checkout-step-num" aria-hidden="true">2</span> Assentos e bomboniere</li>
+    <li class="checkout-step"><span class="checkout-step-num" aria-hidden="true">3</span> Pagamento</li>
+    <li class="checkout-step"><span class="checkout-step-num" aria-hidden="true">4</span> Ingresso</li>
   </ol>
 
   <form method="post" action="{% url 'escolha_acento' %}" id="seat-checkout-form">
@@ -83,7 +83,7 @@
                 <div class="snack-row" data-testid="snack-item">
                   <div class="snack-thumb">
                     {% if entry.comida.imagem %}
-                      <img src="{{ entry.comida.imagem.url }}" alt="{{ entry.comida.nome }}" loading="lazy" onerror="this.style.display='none';">
+                      <img src="{{ entry.comida.imagem.url }}" alt="{{ entry.comida.nome }}" width="68" height="68" loading="lazy" onerror="this.style.display='none';">
                     {% else %}
                       <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
                         <path d="M18 8h1a4 4 0 0 1 0 8h-1M2 8h16v9a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V8zM6 1v3M10 1v3M14 1v3"/>
@@ -138,7 +138,7 @@
               <span class="tabular" id="seat-counter">0/{{ total_tickets }}</span>
             </div>
             <div class="seat-pills-chosen" id="chosen-seats-list"></div>
-            <p class="field-hint" id="seat-status-hint" style="margin-top:0.45rem;"></p>
+            <p class="field-hint" id="seat-status-hint" role="status" aria-live="polite" style="margin-top:0.45rem;"></p>
           </div>
 
           <div class="summary-row">

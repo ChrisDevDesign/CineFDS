@@ -42,7 +42,7 @@ class MovieForm(forms.ModelForm):
                 attrs={'class': 'field-input', 'min': 1, 'placeholder': '32'}
             ),
             'images': forms.URLInput(
-                attrs={'class': 'field-input', 'placeholder': 'https://...'}
+                attrs={'class': 'field-input', 'placeholder': 'https://…', 'spellcheck': 'false'}
             ),
             'rating': forms.NumberInput(
                 attrs={'class': 'field-input', 'min': 0, 'max': 5}
@@ -120,12 +120,12 @@ class ProfileForm(forms.Form):
     username = forms.CharField(
         max_length=150,
         label='Nome de usuário',
-        widget=forms.TextInput(attrs={'class': 'field-input'}),
+        widget=forms.TextInput(attrs={'class': 'field-input', 'spellcheck': 'false', 'autocomplete': 'username'}),
     )
     email = forms.EmailField(
         required=False,
         label='E-mail',
-        widget=forms.EmailInput(attrs={'class': 'field-input'}),
+        widget=forms.EmailInput(attrs={'class': 'field-input', 'spellcheck': 'false', 'autocomplete': 'email'}),
     )
     password = forms.CharField(
         required=False,

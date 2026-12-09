@@ -15,6 +15,9 @@
         <img
           src="{{ movie.images }}"
           alt="Pôster de {{ movie.movie_name }}"
+          width="320"
+          height="480"
+          fetchpriority="high"
           onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';"
         >
         <div class="poster-fallback" style="display:none;">
@@ -96,7 +99,7 @@
             </div>
           </div>
 
-          <div class="summary-total" style="margin-bottom:1rem;">
+          <div class="summary-total" style="margin-bottom:1rem;" aria-live="polite">
             <span id="detail-ticket-count" class="field-hint tabular">1 ingresso selecionado</span>
             <span id="detail-subtotal" class="summary-total-value">R$ {{ movie.price }},00</span>
           </div>
@@ -149,7 +152,7 @@
         {% for rel in related_movies %}
           <article class="poster-card">
             <a href="{% url 'movie_detail' rel.uid %}" class="poster-link">
-              <img src="{{ rel.images }}" alt="Pôster de {{ rel.movie_name }}" loading="lazy">
+              <img src="{{ rel.images }}" alt="Pôster de {{ rel.movie_name }}" width="260" height="390" loading="lazy">
             </a>
             <div class="poster-info">
               <h3 class="poster-title"><a href="{% url 'movie_detail' rel.uid %}">{{ rel.movie_name }}</a></h3>

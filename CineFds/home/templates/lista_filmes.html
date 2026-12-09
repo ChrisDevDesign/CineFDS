@@ -29,7 +29,7 @@
         {% for movie in movies %}
           <tr>
             <td>
-              <img src="{{ movie.images }}" alt="{{ movie.movie_name }}" class="table-thumb" onerror="this.style.visibility='hidden';">
+              <img src="{{ movie.images }}" alt="{{ movie.movie_name }}" width="40" height="58" loading="lazy" class="table-thumb" onerror="this.style.visibility='hidden';">
             </td>
             <td style="font-weight:600;">{{ movie.movie_name }}</td>
             <td>{{ movie.category.category_name }}</td>

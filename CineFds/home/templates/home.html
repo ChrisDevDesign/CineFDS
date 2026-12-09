@@ -11,10 +11,13 @@
           <img
             src="{{ featured_movie.images }}"
             alt="Pôster de {{ featured_movie.movie_name }}"
+            width="310"
+            height="465"
+            fetchpriority="high"
             onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';"
           >
           <div class="poster-fallback" style="display:none;">
-            <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+            <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
               <rect x="2" y="4" width="20" height="16" rx="2"/>
               <path d="M7 4v16M17 4v16"/>
             </svg>
@@ -64,30 +67,35 @@
   <section class="site-container section-block" id="programacao">
     <div class="section-header">
       <div>
-        <h2 class="section-title">
-          {% if active_category %}
-            Em cartaz: {{ active_category.category_name }}
-          {% else %}
-            Filmes em cartaz
-          {% endif %}
-        </h2>
+        {% if active_category or not featured_movie %}
+          <h1 class="section-title">
+            {% if active_category %}
+              Em cartaz: {{ active_category.category_name }}
+            {% else %}
+              Filmes em cartaz
+            {% endif %}
+          </h1>
+        {% else %}
+          <h2 class="section-title">Filmes em cartaz</h2>
+        {% endif %}
         <p class="section-sub tabular">
           {{ movies|length }} {% if movies|length == 1 %}filme disponível{% else %}filmes disponíveis{% endif %} para reserva hoje
         </p>
       </div>
 
       {% if categories %}
-        <div class="filter-bar" role="navigation" aria-label="Filtrar por gênero">
-          <a href="{% url 'home' %}#programacao" class="filter-chip {% if not active_category %}is-active{% endif %}">Todos</a>
+        <nav class="filter-bar" aria-label="Filtrar por gênero">
+          <a href="{% url 'home' %}#programacao" class="filter-chip {% if not active_category %}is-active{% endif %}" {% if not active_category %}aria-current="true"{% endif %}>Todos</a>
           {% for cat in categories %}
             <a
               href="{% url 'home' %}?categoria={{ cat.uid }}#programacao"
               class="filter-chip {% if active_category and active_category.uid == cat.uid %}is-active{% endif %}"
+              {% if active_category and active_category.uid == cat.uid %}aria-current="true"{% endif %}
             >
               {{ cat.category_name }}
             </a>
           {% endfor %}
-        </div>
+        </nav>
       {% endif %}
     </div>
 
@@ -99,11 +107,13 @@
               <img
                 src="{{ movie.images }}"
                 alt="Pôster de {{ movie.movie_name }}"
+                width="260"
+                height="390"
                 loading="lazy"
                 onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';"
               >
               <div class="poster-fallback" style="display:none;">
-                <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
                   <rect x="2" y="4" width="20" height="16" rx="2"/>
                   <path d="M7 4v16M17 4v16"/>
                 </svg>
@@ -170,7 +180,7 @@
           <div class="snack-row">
             <div class="snack-thumb">
               {% if comida.imagem %}
-                <img src="{{ comida.imagem.url }}" alt="{{ comida.nome }}" loading="lazy" onerror="this.style.display='none';">
+                <img src="{{ comida.imagem.url }}" alt="{{ comida.nome }}" width="68" height="68" loading="lazy" onerror="this.style.display='none';">
               {% else %}
                 <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
                   <path d="M18 8h1a4 4 0 0 1 0 8h-1M2 8h16v9a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V8zM6 1v3M10 1v3M14 1v3"/>

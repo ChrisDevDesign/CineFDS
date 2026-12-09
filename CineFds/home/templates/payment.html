@@ -5,10 +5,10 @@
 {% block start %}
 <div class="site-container">
   <ol class="checkout-steps" aria-label="Etapas da compra">
-    <li class="checkout-step is-done"><span class="checkout-step-num">1</span> <a href="{% url 'cart' %}">Ingressos</a></li>
-    <li class="checkout-step is-done"><span class="checkout-step-num">2</span> <a href="{% url 'escolha_acento' %}">Assentos e bomboniere</a></li>
-    <li class="checkout-step is-current"><span class="checkout-step-num">3</span> Pagamento</li>
-    <li class="checkout-step"><span class="checkout-step-num">4</span> Ingresso</li>
+    <li class="checkout-step is-done"><span class="checkout-step-num" aria-hidden="true">1</span> <a href="{% url 'cart' %}">Ingressos</a></li>
+    <li class="checkout-step is-done"><span class="checkout-step-num" aria-hidden="true">2</span> <a href="{% url 'escolha_acento' %}">Assentos e bomboniere</a></li>
+    <li class="checkout-step is-current" aria-current="step"><span class="checkout-step-num" aria-hidden="true">3</span> Pagamento</li>
+    <li class="checkout-step"><span class="checkout-step-num" aria-hidden="true">4</span> Ingresso</li>
   </ol>
 
   <div class="checkout-grid">
@@ -39,22 +39,22 @@
 
         <div class="field-group">
           <label for="nome" class="field-label">Nome completo do titular</label>
-          <input type="text" id="nome" name="nome" value="{{ form_data.nome }}" required placeholder="Seu nome completo">
+          <input type="text" id="nome" name="nome" value="{{ form_data.nome }}" required autocomplete="name" placeholder="Ex.: Maria Oliveira">
         </div>
 
         <div class="field-group" id="cpf-group">
           <label for="cpf" class="field-label">CPF (11 dígitos)</label>
-          <input type="text" id="cpf" name="cpf" value="{{ form_data.cpf }}" inputmode="numeric" placeholder="000.000.000-00">
+          <input type="text" id="cpf" name="cpf" value="{{ form_data.cpf }}" inputmode="numeric" spellcheck="false" autocomplete="off" placeholder="000.000.000-00">
         </div>
 
         <div id="cartao-group">
           <div class="field-group">
             <label for="numero_cartao" class="field-label">Número do cartão</label>
-            <input type="text" id="numero_cartao" name="numero_cartao" value="{{ form_data.numero_cartao }}" inputmode="numeric" placeholder="0000 0000 0000 0000">
+            <input type="text" id="numero_cartao" name="numero_cartao" value="{{ form_data.numero_cartao }}" inputmode="numeric" spellcheck="false" autocomplete="cc-number" placeholder="0000 0000 0000 0000">
           </div>
           <div class="field-group">
             <label for="endereco" class="field-label">Endereço de cobrança</label>
-            <input type="text" id="endereco" name="endereco" value="{{ form_data.endereco }}" placeholder="Rua, número e cidade">
+            <input type="text" id="endereco" name="endereco" value="{{ form_data.endereco }}" autocomplete="street-address" placeholder="Rua, número e cidade">
           </div>
         </div>
 

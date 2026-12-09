@@ -288,3 +288,44 @@ class CineFDSAuditTests(TestCase):
         self.assertContains(resp, 'Sua avaliação (4/5) foi registrada.')
         self.movie.refresh_from_db()
         self.assertEqual(self.movie.rating, 4)
+
+    def test_accessibility_and_ux_guidelines(self):
+        # Skip link, theme-color, aria-current e H1 presentes na home e na home filtrada
+        home_resp = self.client.get(reverse('home'))
+        self.assertContains(home_resp, 'href="#main-content"')
+        self.assertContains(home_resp, 'id="main-content"')
+        self.assertContains(home_resp, 'name="theme-color"')
+        self.assertContains(home_resp, 'aria-current="page"')
+        self.assertContains(home_resp, '<h1 ')
+
+        filtered_resp = self.client.get(
+            reverse('home'), {'categoria': str(self.category.uid)}
+        )
+        self.assertEqual(filtered_resp.status_code, 200)
+        self.assertContains(filtered_resp, '<h1 class="section-title">')
+
+        # Região aria-live no mapa de assentos
+        self.client.force_login(self.user)
+        self.client.post(
+            reverse('add-cart', args=[self.movie.uid]),
+            {'showtime': '18:00', 'inteira_qty': 1, 'meia_qty': 0},
+        )
+        seat_resp = self.client.get(reverse('escolha_acento'))
+        self.assertEqual(seat_resp.status_code, 200)
+        self.assertContains(seat_resp, 'aria-live="polite"')
+        self.assertContains(seat_resp, 'aria-current="step"')
+
+        # Mensagem de erro usa role="alert"
+        self.client.logout()
+        bad_login = self.client.post(
+            reverse('login'), {'username': 'nao_existe', 'password': 'err'}
+        )
+        self.assertContains(bad_login, 'role="alert"')
+
+        # CSS não usa transition: all (anti-pattern web-design-guidelines)
+        from pathlib import Path
+        css_path = Path(__file__).resolve().parent / 'static' / 'css' / 'cinema.css'
+        css_text = css_path.read_text(encoding='utf-8')
+        self.assertNotIn('transition: all', css_text)
+        self.assertIn('scroll-margin-top:', css_text)
+        self.assertIn('touch-action: manipulation', css_text)

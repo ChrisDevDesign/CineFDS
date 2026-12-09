@@ -5,18 +5,18 @@
 {% block start %}
 <div class="site-container">
   <ol class="checkout-steps" aria-label="Etapas da compra">
-    <li class="checkout-step is-done"><span class="checkout-step-num">1</span> Ingressos</li>
-    <li class="checkout-step is-done"><span class="checkout-step-num">2</span> Assentos e bomboniere</li>
-    <li class="checkout-step is-done"><span class="checkout-step-num">3</span> Pagamento</li>
-    <li class="checkout-step is-current"><span class="checkout-step-num">4</span> Ingresso</li>
+    <li class="checkout-step is-done"><span class="checkout-step-num" aria-hidden="true">1</span> Ingressos</li>
+    <li class="checkout-step is-done"><span class="checkout-step-num" aria-hidden="true">2</span> Assentos e bomboniere</li>
+    <li class="checkout-step is-done"><span class="checkout-step-num" aria-hidden="true">3</span> Pagamento</li>
+    <li class="checkout-step is-current" aria-current="step"><span class="checkout-step-num" aria-hidden="true">4</span> Ingresso</li>
   </ol>
 
   <div class="ticket-stage">
     <article class="ticket-sheet" data-testid="digital-ticket">
       <div class="ticket-main">
         <div class="ticket-brand-row">
-          <span class="ticket-brand-name">CineFDS · Ingresso</span>
-          <span class="ticket-code-pill">{{ order.code }}</span>
+          <span class="ticket-brand-name"><span translate="no">CineFDS</span> · Ingresso</span>
+          <span class="ticket-code-pill" translate="no">{{ order.code }}</span>
         </div>
 
         <h1 class="ticket-movie-title">{{ order.movie_name_snapshot }}</h1>

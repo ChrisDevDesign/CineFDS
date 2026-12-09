@@ -5,10 +5,10 @@
 {% block start %}
 <div class="site-container">
   <ol class="checkout-steps" aria-label="Etapas da compra">
-    <li class="checkout-step is-current"><span class="checkout-step-num">1</span> Ingressos</li>
-    <li class="checkout-step"><span class="checkout-step-num">2</span> Assentos e bomboniere</li>
-    <li class="checkout-step"><span class="checkout-step-num">3</span> Pagamento</li>
-    <li class="checkout-step"><span class="checkout-step-num">4</span> Ingresso</li>
+    <li class="checkout-step is-current" aria-current="step"><span class="checkout-step-num" aria-hidden="true">1</span> Ingressos</li>
+    <li class="checkout-step"><span class="checkout-step-num" aria-hidden="true">2</span> Assentos e bomboniere</li>
+    <li class="checkout-step"><span class="checkout-step-num" aria-hidden="true">3</span> Pagamento</li>
+    <li class="checkout-step"><span class="checkout-step-num" aria-hidden="true">4</span> Ingresso</li>
   </ol>
 
   {% if items %}
@@ -40,7 +40,7 @@
           {% for item in items %}
             <div class="cart-item-row" data-testid="cart-item">
               <div class="cart-poster">
-                <img src="{{ item.movie.images }}" alt="{{ item.movie.movie_name }}" onerror="this.style.display='none';">
+                <img src="{{ item.movie.images }}" alt="{{ item.movie.movie_name }}" width="72" height="108" onerror="this.style.display='none';">
               </div>
 
               <div>

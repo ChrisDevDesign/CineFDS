@@ -15,12 +15,12 @@
 
         <div class="field-group">
           <label for="reg-username" class="field-label">Nome de usuário</label>
-          <input id="reg-username" type="text" name="username" value="{{ username_value|default:'' }}" required autofocus autocomplete="username">
+          <input id="reg-username" type="text" name="username" value="{{ username_value|default:'' }}" required spellcheck="false" autocomplete="username">
         </div>
 
         <div class="field-group">
           <label for="reg-email" class="field-label">E-mail (opcional)</label>
-          <input id="reg-email" type="email" name="email" value="{{ email_value|default:'' }}" autocomplete="email" placeholder="voce@exemplo.com">
+          <input id="reg-email" type="email" name="email" value="{{ email_value|default:'' }}" spellcheck="false" autocomplete="email" placeholder="voce@exemplo.com">
         </div>
 
         <div class="field-group">

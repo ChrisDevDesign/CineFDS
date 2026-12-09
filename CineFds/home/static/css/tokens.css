@@ -1,5 +1,5 @@
 /* ==========================================================================
-   CineFDS — Design Tokens (Bilheteria & Cartaz Contemporâneo)
+   CineFDS — Design Tokens (Bilheteria & Cartaz Contemporâneo · WCAG AA/AAA)
    ========================================================================== */
 
 :root {
@@ -10,27 +10,27 @@
   --bg-hover: #302c28;
   --bg-inset: #161413;
 
-  /* Bordas */
-  --border-subtle: #2e2a26;
-  --border-strong: #46403a;
+  /* Bordas (border-control garante >= 3:1 WCAG 1.4.11 em inputs e controles) */
+  --border-subtle: #332e29;
+  --border-strong: #6e665c;
 
-  /* Tipografia e contraste (WCAG AA+) */
+  /* Tipografia e contraste (AAA >= 7:1 no corpo e metadados) */
   --ink-primary: #f3efe6;
-  --ink-secondary: #cbc4b8;
-  --ink-muted: #9d9589;
+  --ink-secondary: #d4cdc2;
+  --ink-muted: #b8b0a3;
   --ink-on-accent: #15120d;
 
   /* Acentos de bilheteria e sala */
   --accent-marquee: #d9a13b;
   --accent-marquee-hover: #e6b353;
-  --accent-marquee-soft: rgba(217, 161, 59, 0.14);
+  --accent-marquee-soft: rgba(217, 161, 59, 0.16);
 
-  --accent-curtain: #c43b31;
-  --accent-curtain-hover: #d84a40;
-  --accent-curtain-soft: rgba(196, 59, 49, 0.15);
+  --accent-curtain: #a92a22;
+  --accent-curtain-hover: #bf342b;
+  --accent-curtain-soft: rgba(169, 42, 34, 0.2);
 
-  --status-ok: #5ea36d;
-  --status-ok-soft: rgba(94, 163, 109, 0.15);
+  --status-ok: #64b375;
+  --status-ok-soft: rgba(100, 179, 117, 0.16);
 
   /* Fontes */
   --font-display: 'Barlow Condensed', 'Oswald', sans-serif;
