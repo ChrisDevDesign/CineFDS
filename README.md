@@ -9,7 +9,15 @@
 
 <br>
 
-<img src="https://github.com/user-attachments/assets/8cdb8268-42e4-499c-91d3-8c44dfad734c" height="280" alt="Banner original CineFDS">
+<a href="https://chrisdevdesign.github.io/CineFDS/" title="Abrir comparador interativo de arrastar (Antes × Depois)">
+  <img src="Imagens/antes-e-depois.gif" width="880" alt="Comparação animada Antes (2024) e Depois (Remodelação) do CineFDS">
+</a>
+
+<sub>
+  <strong>Comparação interativa:</strong> <a href="https://chrisdevdesign.github.io/CineFDS/">clique aqui para arrastar manualmente o slider Antes × Depois no navegador</a>
+</sub>
+
+<br><br>
 
 **De um projeto acadêmico feito 100% na mão para uma bilheteria moderna, funcional e acessível.**
 

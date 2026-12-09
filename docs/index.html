@@ -1,0 +1,276 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CineFDS — Comparação Antes e Depois (2024 × Remodelação)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #121110;
+      --surface: #1c1a18;
+      --elevated: #262320;
+      --border: #2e2a26;
+      --border-strong: #46403a;
+      --ink: #f3efe6;
+      --muted: #a69f94;
+      --accent: #d9a13b;
+      --accent-ink: #15120d;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: 'IBM Plex Sans', sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 2rem 1.25rem 3rem;
+    }
+
+    .wrap {
+      width: 100%;
+      max-width: 1120px;
+    }
+
+    .top-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 1rem;
+      margin-bottom: 1.4rem;
+    }
+
+    h1 {
+      margin: 0;
+      font-family: 'Barlow Condensed', sans-serif;
+      font-size: clamp(2rem, 4vw, 3rem);
+      line-height: 1;
+      letter-spacing: -0.01em;
+    }
+
+    .subtitle {
+      margin: 0.4rem 0 0;
+      color: var(--muted);
+      font-size: 0.96rem;
+    }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      align-items: center;
+    }
+
+    .btn {
+      padding: 0.5rem 0.9rem;
+      border-radius: 6px;
+      border: 1px solid var(--border-strong);
+      background: var(--elevated);
+      color: var(--ink);
+      font-family: inherit;
+      font-size: 0.88rem;
+      font-weight: 600;
+      cursor: pointer;
+      text-decoration: none;
+      transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
+    }
+
+    .btn:hover {
+      border-color: var(--accent);
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: var(--accent-ink);
+    }
+
+    .btn:focus-visible,
+    .range-input:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    .compare-stage {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 1600 / 909;
+      border-radius: 8px;
+      overflow: hidden;
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      box-shadow: 0 18px 42px rgba(0, 0, 0, 0.5);
+      user-select: none;
+      touch-action: none;
+      cursor: ew-resize;
+    }
+
+    .compare-stage img {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      pointer-events: none;
+      display: block;
+    }
+
+    .layer-after {
+      clip-path: inset(0 calc(100% - var(--pos, 50%)) 0 0);
+    }
+
+    .divider {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: var(--pos, 50%);
+      width: 2px;
+      transform: translateX(-1px);
+      background: var(--accent);
+      box-shadow: 0 0 0 2px rgba(18, 17, 16, 0.75);
+      pointer-events: none;
+    }
+
+    .handle {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 46px;
+      height: 46px;
+      border-radius: 999px;
+      transform: translate(-50%, -50%);
+      background: var(--accent);
+      border: 2px solid var(--ink);
+      color: var(--accent-ink);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.55);
+    }
+
+    .badge {
+      position: absolute;
+      bottom: 1rem;
+      padding: 0.35rem 0.75rem;
+      border-radius: 5px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      letter-spacing: 0.03em;
+      pointer-events: none;
+      border: 1px solid var(--border-strong);
+      background: rgba(18, 17, 16, 0.88);
+      color: var(--ink);
+    }
+
+    .badge-after {
+      left: 1rem;
+      border-color: var(--accent);
+    }
+
+    .badge-before {
+      right: 1rem;
+    }
+
+    .range-input {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      opacity: 0;
+      cursor: ew-resize;
+    }
+
+    .caption {
+      margin-top: 1rem;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 0.75rem;
+      font-size: 0.88rem;
+      color: var(--muted);
+    }
+
+    .caption a {
+      color: var(--accent);
+      text-decoration: none;
+      font-weight: 600;
+    }
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <div class="top-bar">
+      <div>
+        <h1>CineFDS · Antes e Depois</h1>
+        <p class="subtitle">Arraste a divisória para comparar a versão acadêmica original (2024) com a remodelação atual.</p>
+      </div>
+      <div class="controls">
+        <button type="button" class="btn" data-jump="0">Antes (2024)</button>
+        <button type="button" class="btn" data-jump="50">50 / 50</button>
+        <button type="button" class="btn btn-primary" data-jump="100">Depois (Remodelado)</button>
+        <a href="https://github.com/ChrisDevDesign/CineFDS" class="btn">Ver repositório</a>
+      </div>
+    </div>
+
+    <div class="compare-stage" id="compare-stage" style="--pos: 50%;">
+      <img src="assets/antes-2024.jpg" alt="Página inicial original do CineFDS em 2024">
+      <img src="assets/depois-2026.jpg" alt="Página inicial remodelada do CineFDS" class="layer-after">
+
+      <span class="badge badge-after">DEPOIS · REMODELADO</span>
+      <span class="badge badge-before">ANTES · 2024</span>
+
+      <div class="divider" aria-hidden="true">
+        <div class="handle">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+            <path d="m9 18-6-6 6-6"/>
+            <path d="m15 6 6 6-6 6"/>
+          </svg>
+        </div>
+      </div>
+
+      <input
+        id="compare-range"
+        class="range-input"
+        type="range"
+        min="0"
+        max="100"
+        value="50"
+        aria-label="Comparar versão antiga e nova do CineFDS"
+      >
+    </div>
+
+    <div class="caption">
+      <span>Dica: arraste com o mouse, toque na tela ou use as setas do teclado.</span>
+      <a href="https://github.com/ChrisDevDesign/CineFDS">github.com/ChrisDevDesign/CineFDS</a>
+    </div>
+  </main>
+
+  <script>
+    (function () {
+      const stage = document.getElementById('compare-stage');
+      const range = document.getElementById('compare-range');
+
+      function setPos(pct) {
+        const clamped = Math.max(0, Math.min(100, pct));
+        stage.style.setProperty('--pos', clamped + '%');
+        range.value = clamped;
+      }
+
+      range.addEventListener('input', (e) => setPos(parseFloat(e.target.value)));
+
+      document.querySelectorAll('[data-jump]').forEach((btn) => {
+        btn.addEventListener('click', () => setPos(parseFloat(btn.dataset.jump)));
+      });
+    })();
+  </script>
+</body>
+</html>
