@@ -1,13 +1,11 @@
-from datetime import time
+from datetime import time, timedelta
 from decimal import Decimal
-from pathlib import Path
-import shutil
 
-from django.conf import settings
 from django.contrib.auth.models import User
 from django.core.management.base import BaseCommand
+from django.utils import timezone
 
-from home.models import Comida, Movie, MovieCategory
+from home.models import Comida, Coupon, Movie, MovieCategory, Room, Session
 
 
 SAMPLE_CATEGORIES = [
@@ -17,6 +15,13 @@ SAMPLE_CATEGORIES = [
     'Animação',
     'Ação',
     'Comédia',
+]
+
+SAMPLE_ROOMS = [
+    {'slug': 'sala-1', 'name': 'Sala 1 · Padrão', 'room_type': 'padrao', 'rows': 8, 'cols': 12, 'surcharge': Decimal('0.00')},
+    {'slug': 'sala-2', 'name': 'Sala 2 · IMAX', 'room_type': 'imax', 'rows': 8, 'cols': 12, 'surcharge': Decimal('12.00')},
+    {'slug': 'sala-3', 'name': 'Sala 3 · VIP', 'room_type': 'vip', 'rows': 6, 'cols': 10, 'surcharge': Decimal('20.00')},
+    {'slug': 'sala-4', 'name': 'Sala 4 · 3D', 'room_type': '3d', 'rows': 8, 'cols': 12, 'surcharge': Decimal('6.00')},
 ]
 
 SAMPLE_MOVIES = [
@@ -32,6 +37,7 @@ SAMPLE_MOVIES = [
             'o desaparecimento de seu marido durante a ditadura militar. Ela precisa '
             'reconstruir a rotina da família enquanto luta por memória e justiça.'
         ),
+        'room_slug': 'sala-1',
         'horarios': [time(14, 30), time(17, 20), time(20, 10), time(22, 30)],
     },
     {
@@ -45,6 +51,7 @@ SAMPLE_MOVIES = [
             'Paul Atreides se une a Chani e aos Fremen em uma jornada decisiva pelo '
             'deserto de Arrakis, confrontado entre o destino do universo e quem ele ama.'
         ),
+        'room_slug': 'sala-2',
         'horarios': [time(15, 0), time(18, 15), time(21, 30), None],
     },
     {
@@ -58,6 +65,7 @@ SAMPLE_MOVIES = [
             'A trajetória do físico J. Robert Oppenheimer à frente do Projeto Manhattan '
             'e o peso histórico, político e pessoal da criação da bomba atômica.'
         ),
+        'room_slug': 'sala-3',
         'horarios': [time(14, 0), time(17, 45), time(21, 15), None],
     },
     {
@@ -71,6 +79,7 @@ SAMPLE_MOVIES = [
             'Com a chegada da adolescência de Riley, a sala de controle mental passa por '
             'uma reforma inesperada para abrir espaço a novas emoções lideradas pela Ansiedade.'
         ),
+        'room_slug': 'sala-4',
         'horarios': [time(13, 30), time(15, 45), time(18, 0), time(20, 15)],
     },
     {
@@ -84,6 +93,7 @@ SAMPLE_MOVIES = [
             'A família Kim, desempregada e vivendo em um porão apertado em Seul, '
             'infiltra-se gradualmente na rotina luxuosa dos abastados Park até um encontro inesperado.'
         ),
+        'room_slug': 'sala-1',
         'horarios': [time(16, 10), time(19, 0), time(21, 45), None],
     },
     {
@@ -97,25 +107,100 @@ SAMPLE_MOVIES = [
             'Em um deserto pós-apocalíptico, Max se junta à Imperatriz Furiosa em uma fuga '
             'implacável contra o tirano Immortan Joe e seu exército motorizado.'
         ),
+        'room_slug': 'sala-2',
         'horarios': [time(17, 0), time(19, 40), time(22, 10), None],
     },
 ]
 
 SAMPLE_COMIDAS = [
-    {'nome': 'Pipoca Grande na Manteiga', 'preco': Decimal('24.90')},
-    {'nome': 'Combo CineFDS (Pipoca G + Refri 700ml)', 'preco': Decimal('36.90')},
-    {'nome': 'Nachos com Cheddar Quente', 'preco': Decimal('26.50')},
-    {'nome': 'Refrigerante 700ml', 'preco': Decimal('14.90')},
-    {'nome': 'Água Mineral 500ml', 'preco': Decimal('7.50')},
-    {'nome': 'Balde Caramelo Especial', 'preco': Decimal('29.90')},
+    {
+        'nome': 'Combo CineFDS (Pipoca G + Refri 700ml)',
+        'categoria': Comida.CATEGORY_COMBOS,
+        'descricao': 'Balde grande de pipoca na manteiga fresca + refrigerante gelado 700ml.',
+        'destaque': 'Mais pedido',
+        'preco': Decimal('36.90'),
+        'imagem_estatica': 'img/bomboniere/combo-cinefds.jpg',
+    },
+    {
+        'nome': 'Combo Casal IMAX',
+        'categoria': Comida.CATEGORY_COMBOS,
+        'descricao': 'Balde gigante na manteiga + 2 refrigerantes 700ml + bombons artesanais.',
+        'destaque': 'Para dividir',
+        'preco': Decimal('64.90'),
+        'imagem_estatica': 'img/bomboniere/combo-casal.jpg',
+    },
+    {
+        'nome': 'Pipoca Grande na Manteiga',
+        'categoria': Comida.CATEGORY_PIPOCAS,
+        'descricao': 'Milho estourado na hora com cobertura de manteiga de cinema.',
+        'destaque': '',
+        'preco': Decimal('24.90'),
+        'imagem_estatica': 'img/bomboniere/pipoca-manteiga.jpg',
+    },
+    {
+        'nome': 'Balde Caramelo Especial',
+        'categoria': Comida.CATEGORY_PIPOCAS,
+        'descricao': 'Pipoca doce artesanal envolvida em caramelo âmbar crocante.',
+        'destaque': 'Edição especial',
+        'preco': Decimal('29.90'),
+        'imagem_estatica': 'img/bomboniere/pipoca-caramelo.jpg',
+    },
+    {
+        'nome': 'Nachos com Cheddar Quente',
+        'categoria': Comida.CATEGORY_SALGADOS,
+        'descricao': 'Tortilhas crocantes acompanhadas de cheddar cremoso e jalapeños.',
+        'destaque': '',
+        'preco': Decimal('26.50'),
+        'imagem_estatica': 'img/bomboniere/nachos-cheddar.jpg',
+    },
+    {
+        'nome': 'Hot Dog Gourmet',
+        'categoria': Comida.CATEGORY_SALGADOS,
+        'descricao': 'Pão brioche tostado, salsicha grelhada, batata palha fina e mostarda.',
+        'destaque': 'Novidade',
+        'preco': Decimal('22.90'),
+        'imagem_estatica': 'img/bomboniere/hotdog-gourmet.jpg',
+    },
+    {
+        'nome': 'Refrigerante 700ml',
+        'categoria': Comida.CATEGORY_BEBIDAS,
+        'descricao': 'Copo grande de máquina servido bem gelado com gelo filtrado.',
+        'destaque': '',
+        'preco': Decimal('14.90'),
+        'imagem_estatica': 'img/bomboniere/refrigerante.jpg',
+    },
+    {
+        'nome': 'Água Mineral 500ml',
+        'categoria': Comida.CATEGORY_BEBIDAS,
+        'descricao': 'Água mineral sem gás gelada em garrafa de 500ml.',
+        'destaque': '',
+        'preco': Decimal('7.50'),
+        'imagem_estatica': 'img/bomboniere/agua-mineral.jpg',
+    },
+]
+
+SAMPLE_COUPONS = [
+    {
+        'code': 'CINE10',
+        'description': '10% de desconto em qualquer compra no CineFDS.',
+        'discount_percent': 10,
+        'discount_fixed': Decimal('0.00'),
+        'min_order_amount': Decimal('0.00'),
+    },
+    {
+        'code': 'ESTREIA15',
+        'description': '15% de desconto para pedidos a partir de R$ 50,00.',
+        'discount_percent': 15,
+        'discount_fixed': Decimal('0.00'),
+        'min_order_amount': Decimal('50.00'),
+    },
 ]
 
 
 class Command(BaseCommand):
-    help = 'Popula o banco local do CineFDS com usuários, gêneros, filmes e bomboniere.'
+    help = 'Popula o banco local do CineFDS com usuários, gêneros, salas, filmes, sessões, bomboniere e cupons.'
 
     def handle(self, *args, **options):
-        # Usuários de desenvolvimento
         if not User.objects.filter(username='adm123').exists():
             User.objects.create_superuser('adm123', 'admin@cinefds.local', 'admin123')
             self.stdout.write(self.style.SUCCESS('Superusuário "adm123" criado (senha: admin123).'))
@@ -124,17 +209,36 @@ class Command(BaseCommand):
             User.objects.create_user('cliente', 'cliente@cinefds.local', 'cinema123')
             self.stdout.write(self.style.SUCCESS('Usuário "cliente" criado (senha: cinema123).'))
 
-        # Gêneros
         cat_map = {}
         for name in SAMPLE_CATEGORIES:
             cat, _ = MovieCategory.objects.get_or_create(category_name=name)
             cat_map[name] = cat
 
-        # Filmes
+        room_map = {}
+        surcharge_map = {}
+        for rdata in SAMPLE_ROOMS:
+            room, _ = Room.objects.get_or_create(
+                slug=rdata['slug'],
+                defaults={
+                    'name': rdata['name'],
+                    'room_type': rdata['room_type'],
+                    'rows': rdata['rows'],
+                    'cols': rdata['cols'],
+                    'aisle_after_col': rdata['cols'] // 2,
+                    'is_active': True,
+                },
+            )
+            room_map[rdata['slug']] = room
+            surcharge_map[rdata['slug']] = rdata['surcharge']
+
+        today = timezone.localdate()
+        dates = [today, today + timedelta(days=1), today + timedelta(days=2)]
+
         created_movies = 0
+        created_sessions = 0
         for data in SAMPLE_MOVIES:
             h1, h2, h3, h4 = data['horarios']
-            _, created = Movie.objects.get_or_create(
+            movie, created = Movie.objects.get_or_create(
                 movie_name=data['movie_name'],
                 defaults={
                     'category': cat_map[data['category']],
@@ -152,33 +256,69 @@ class Command(BaseCommand):
             if created:
                 created_movies += 1
 
-        # Prepara imagem local de pipoca se existir nos assets estáticos
-        media_comidas_dir = Path(settings.MEDIA_ROOT) / 'comidas'
-        media_comidas_dir.mkdir(parents=True, exist_ok=True)
-        demo_popcorn = (
-            Path(settings.BASE_DIR) / 'home' / 'static' / 'img' / 'pipoca-demo.jpg'
-        )
-        popcorn_rel_path = None
-        if demo_popcorn.exists():
-            target = media_comidas_dir / 'pipoca-cinefds.jpg'
-            if not target.exists():
-                shutil.copy2(demo_popcorn, target)
-            popcorn_rel_path = 'comidas/pipoca-cinefds.jpg'
+            room = room_map[data['room_slug']]
+            surcharge = surcharge_map[data['room_slug']]
+            override_price = (
+                (Decimal(movie.price) + surcharge).quantize(Decimal('0.01'))
+                if surcharge > Decimal('0.00')
+                else None
+            )
 
-        # Comidas
+            for target_date in dates:
+                for slot in (h1, h2, h3, h4):
+                    if slot is None:
+                        continue
+                    sess, s_created = Session.objects.get_or_create(
+                        room=room,
+                        session_date=target_date,
+                        start_time=slot,
+                        defaults={
+                            'movie': movie,
+                            'price_override': override_price,
+                            'is_active': True,
+                        },
+                    )
+                    if s_created:
+                        created_sessions += 1
+                    elif override_price is not None and sess.price_override is None and sess.movie_id == movie.uid:
+                        sess.price_override = override_price
+                        sess.save(update_fields=['price_override'])
+
         created_foods = 0
         for item in SAMPLE_COMIDAS:
-            defaults = {'preco': item['preco']}
-            if popcorn_rel_path and 'Pipoca' in item['nome']:
-                defaults['imagem'] = popcorn_rel_path
-            _, created = Comida.objects.get_or_create(
-                nome=item['nome'], defaults=defaults
+            _, created = Comida.objects.update_or_create(
+                nome=item['nome'],
+                defaults={
+                    'categoria': item['categoria'],
+                    'descricao': item['descricao'],
+                    'destaque': item['destaque'],
+                    'preco': item['preco'],
+                    'imagem_estatica': item['imagem_estatica'],
+                    'imagem': None,
+                },
             )
             if created:
                 created_foods += 1
 
+        created_coupons = 0
+        for cdata in SAMPLE_COUPONS:
+            _, created = Coupon.objects.get_or_create(
+                code=cdata['code'],
+                defaults={
+                    'description': cdata['description'],
+                    'discount_percent': cdata['discount_percent'],
+                    'discount_fixed': cdata['discount_fixed'],
+                    'min_order_amount': cdata['min_order_amount'],
+                    'is_active': True,
+                },
+            )
+            if created:
+                created_coupons += 1
+
         self.stdout.write(
             self.style.SUCCESS(
-                f'Seed concluído: {len(cat_map)} gêneros, {created_movies} filmes novos, {created_foods} itens de bomboniere novos.'
+                f'Seed concluído: {len(cat_map)} gêneros, {len(room_map)} salas, '
+                f'{created_movies} filmes novos, {created_sessions} sessões novas, '
+                f'{created_foods} itens de bomboniere novos, {created_coupons} cupons novos.'
             )
         )

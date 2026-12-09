@@ -1345,15 +1345,25 @@ select option {
   background-color: #211918;
   background-image: repeating-linear-gradient(
     -45deg,
-    rgba(169, 42, 34, 0.22) 0,
-    rgba(169, 42, 34, 0.22) 3px,
+    rgba(169, 42, 34, 0.24) 0,
+    rgba(169, 42, 34, 0.24) 3px,
     transparent 3px,
     transparent 7px
   );
-  border-color: #7d5450;
+  border-color: var(--seat-occupied-border);
   color: #bfa09c;
   cursor: not-allowed;
   text-decoration: line-through;
+}
+
+.seat-btn.is-locked {
+  background-color: var(--seat-locked-bg);
+  background-image: radial-gradient(rgba(217, 161, 59, 0.24) 1px, transparent 1px);
+  background-size: 5px 5px;
+  border: 1.5px dashed var(--seat-locked-border);
+  color: var(--seat-locked-ink);
+  font-style: italic;
+  cursor: not-allowed;
 }
 
 .seat-legend {
@@ -1388,9 +1398,23 @@ select option {
   border-color: var(--accent-marquee);
 }
 
+.seat-swatch.is-locked {
+  background-color: var(--seat-locked-bg);
+  background-image: radial-gradient(rgba(217, 161, 59, 0.28) 1px, transparent 1px);
+  background-size: 4px 4px;
+  border: 1.5px dashed var(--seat-locked-border);
+}
+
 .seat-swatch.is-occupied {
   background-color: #211918;
-  border-color: #3a2624;
+  background-image: repeating-linear-gradient(
+    -45deg,
+    rgba(169, 42, 34, 0.28) 0,
+    rgba(169, 42, 34, 0.28) 3px,
+    transparent 3px,
+    transparent 6px
+  );
+  border-color: var(--seat-occupied-border);
 }
 
 .seat-pills-chosen {
@@ -1953,5 +1977,450 @@ select option {
   .ticket-sheet {
     box-shadow: none;
     border: 2px solid #000000;
+    break-inside: avoid;
+    page-break-inside: avoid;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+
+  .ticket-qr-frame {
+    background: #ffffff !important;
+    border: 1px solid #000000;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+
+  .ticket-qr-svg {
+    width: 36mm;
+    height: 36mm;
   }
 }
+
+/* ==========================================================================
+   Fase 2 · Sessões por sala/data, Barra TTL, QR Code, Portaria e Auditoria
+   ========================================================================== */
+
+.is-invisible {
+  visibility: hidden;
+}
+
+.poster-fallback.is-visible {
+  display: flex !important;
+}
+
+.date-filter-bar {
+  margin-bottom: 0.75rem;
+}
+
+.session-room-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.55rem 0.75rem;
+}
+
+.room-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.24rem 0.6rem;
+  border-radius: var(--radius-xs);
+  border: 1px solid var(--border-subtle);
+  background-color: var(--bg-inset);
+  color: var(--ink-muted);
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.session-fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0 0 1rem;
+}
+
+.room-group {
+  padding: 0.85rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-subtle);
+  background-color: var(--bg-inset);
+  margin-top: 0.65rem;
+}
+
+.room-group-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.75rem;
+  margin-bottom: 0.6rem;
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--ink-secondary);
+}
+
+/* Barra de reserva temporária (TTL) em fluxo normal */
+.ttl-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1rem;
+  padding: 0.78rem 1rem;
+  margin-bottom: 1.25rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-strong);
+  background-color: var(--bg-surface);
+  color: var(--ink-primary);
+}
+
+.ttl-bar.is-warn {
+  background-color: #262015;
+  border-color: var(--accent-marquee);
+  color: #f0c46b;
+}
+
+.ttl-bar.is-critical,
+.ttl-bar.is-expired {
+  background-color: #291817;
+  border-color: #d9534a;
+  color: #f8b4ae;
+}
+
+.ttl-bar-main {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  font-size: 0.92rem;
+}
+
+.ttl-time {
+  display: inline-block;
+  min-width: 4.6ch;
+  font-family: var(--font-display);
+  font-size: 1.45rem;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--accent-marquee);
+  font-variant-numeric: tabular-nums;
+}
+
+.ttl-bar.is-critical .ttl-time,
+.ttl-bar.is-expired .ttl-time {
+  color: #f8b4ae;
+}
+
+/* QR Code no Ingresso Digital (quiet zone branca obrigatória 21:1) */
+.ticket-qr-frame {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 12px;
+  border-radius: var(--radius-xs);
+  border: 1px solid #d7cfc1;
+  background-color: #ffffff;
+}
+
+.ticket-qr-svg {
+  width: 148px;
+  height: 148px;
+  display: block;
+  shape-rendering: crispEdges;
+}
+
+.ticket-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.25rem 0.65rem;
+  border-radius: var(--radius-xs);
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.ticket-status-pill.is-valid {
+  background-color: #17241a;
+  color: #b2ebc0;
+}
+
+.ticket-status-pill.is-used {
+  background-color: #262015;
+  color: #f0c875;
+}
+
+/* Portaria (validação de ingresso) */
+.portaria-result {
+  padding: 1.35rem;
+  border-radius: var(--radius-md);
+  margin-top: 1.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+
+.portaria-result.is-valid,
+.portaria-result.is-ready {
+  background-color: #17241a;
+  border: 2px solid #64b375;
+  color: #f3efe6;
+}
+
+.portaria-result.is-valid .portaria-result-title,
+.portaria-result.is-ready .portaria-result-title {
+  color: #b2ebc0;
+}
+
+.portaria-result.is-replay {
+  background-color: #262015;
+  border: 2px dashed #d9a13b;
+  color: #f3efe6;
+}
+
+.portaria-result.is-replay .portaria-result-title {
+  color: #f0c875;
+}
+
+.portaria-result.is-invalid {
+  background-color: #291817;
+  border: 2px solid #d9534a;
+  color: #f3efe6;
+}
+
+.portaria-result.is-invalid .portaria-result-title {
+  color: #f8b4ae;
+}
+
+.portaria-result-head {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+}
+
+.portaria-result-title {
+  font-family: var(--font-display);
+  font-size: 1.65rem;
+  line-height: 1.1;
+}
+
+/* Badges de Auditoria (contraste AAA) */
+.audit-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.22rem 0.55rem;
+  border-radius: var(--radius-xs);
+  font-size: 0.78rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.audit-badge.is-create {
+  background-color: #17241a;
+  color: #a8e6b5;
+  border: 1px solid #498758;
+}
+
+.audit-badge.is-update {
+  background-color: #262015;
+  color: #f0c875;
+  border: 1px solid #b88b38;
+}
+
+.audit-badge.is-delete,
+.audit-badge.is-ticket_checkin_invalid,
+.audit-badge.is-ticket_checkin_replay {
+  background-color: #291817;
+  color: #f8b4ae;
+  border: 1px solid #bf4941;
+}
+
+.audit-badge.is-ticket_checkin {
+  background-color: #262320;
+  color: #d4cdc2;
+  border: 1px solid var(--border-strong);
+}
+
+.audit-details summary {
+  cursor: pointer;
+  color: var(--accent-marquee);
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.audit-details pre {
+  margin: 0.5rem 0 0;
+  padding: 0.65rem;
+  border-radius: var(--radius-xs);
+  background-color: var(--bg-inset);
+  color: var(--ink-secondary);
+  font-size: 0.78rem;
+  max-width: 340px;
+  overflow-x: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.pagination-nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-top: 1.25rem;
+}
+
+.rate-limit-box {
+  padding: 0.95rem 1.05rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid #d9534a;
+  background-color: #291817;
+  color: #f3efe6;
+  margin-bottom: 1.25rem;
+  display: flex;
+  align-items: flex-start;
+  gap: 0.65rem;
+}
+
+.rate-limit-title {
+  font-weight: 700;
+  color: #f8b4ae;
+  margin-bottom: 0.2rem;
+}
+
+@media (forced-colors: active) {
+  .seat-btn.is-locked {
+    border-style: dashed;
+    color: GrayText;
+  }
+
+  .seat-btn.is-occupied {
+    text-decoration: line-through;
+    color: GrayText;
+  }
+}
+
+/* ==========================================================================
+   Fase 2.1 · Bomboniere Rica, 3 Modalidades de Ingresso, Cupom e POST Nav
+   ========================================================================== */
+
+.nav-link-btn {
+  background: transparent;
+  border: 0;
+  font: inherit;
+  cursor: pointer;
+}
+
+.bomboniere-grid-rich {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
+  gap: 0.95rem;
+}
+
+.snack-card-rich {
+  display: grid;
+  grid-template-columns: 92px minmax(0, 1fr);
+  gap: 0.95rem;
+  align-items: center;
+  padding: 0.85rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-subtle);
+  background-color: var(--bg-inset);
+}
+
+.snack-thumb-rich {
+  width: 92px;
+  height: 92px;
+  border-radius: var(--radius-xs);
+  overflow: hidden;
+  background-color: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--ink-muted);
+  flex-shrink: 0;
+}
+
+.snack-thumb-rich img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.snack-meta-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  margin-bottom: 0.25rem;
+}
+
+.snack-cat-tag {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--ink-muted);
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+.snack-badge-highlight {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.12rem 0.45rem;
+  border-radius: var(--radius-xs);
+  background-color: var(--accent-marquee-soft);
+  border: 1px solid var(--accent-marquee);
+  color: var(--accent-marquee);
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+.snack-desc {
+  margin: 0.2rem 0 0.45rem;
+  font-size: 0.83rem;
+  line-height: 1.38;
+  color: var(--ink-muted);
+}
+
+.snack-bottom-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+  margin-top: 0.35rem;
+}
+
+.ticket-qty-grid-3 {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 0.75rem;
+  margin-bottom: 0.85rem;
+}
+
+.ticket-policy-note {
+  margin: 0.5rem 0 1rem;
+  padding: 0.65rem 0.85rem;
+  border-radius: var(--radius-xs);
+  border: 1px solid var(--border-subtle);
+  background-color: var(--bg-inset);
+  font-size: 0.84rem;
+  color: var(--ink-muted);
+}
+
+.ticket-policy-note summary {
+  cursor: pointer;
+  color: var(--ink-secondary);
+  font-weight: 600;
+}
+
+.ticket-policy-note p {
+  margin: 0.5rem 0 0;
+  line-height: 1.45;
+}
+
+.coupon-box {
+  margin-top: 0.85rem;
+  padding: 0.85rem;
+  border-radius: var(--radius-xs);
+  border: 1px dashed var(--border-strong);
+  background-color: var(--bg-inset);
+}
+

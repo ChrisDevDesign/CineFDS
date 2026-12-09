@@ -24,7 +24,7 @@
             <td style="font-weight:600;">{{ genero.category_name }}</td>
             <td class="tabular">{{ genero.movie_count }}</td>
             <td>
-              <form method="post" action="{% url 'remover_genero' %}" onsubmit="return confirm('Excluir o gênero &quot;{{ genero.category_name|escapejs }}&quot;?')">
+              <form method="post" action="{% url 'remover_genero' %}" data-confirm="Excluir o gênero {{ genero.category_name }}?">
                 {% csrf_token %}
                 <input type="hidden" name="genero_uid" value="{{ genero.uid }}">
                 <button type="submit" class="btn btn-danger-outline btn-sm">Excluir</button>

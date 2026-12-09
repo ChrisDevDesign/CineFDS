@@ -32,6 +32,12 @@
   --status-ok: #64b375;
   --status-ok-soft: rgba(100, 179, 117, 0.16);
 
+  /* Poltrona em reserva temporária (4º estado · WCAG 1.4.11 + AAA) */
+  --seat-locked-bg: #241f16;
+  --seat-locked-border: #b88b38;
+  --seat-locked-ink: #e5c88b;
+  --seat-occupied-border: #8a5d58;
+
   /* Fontes */
   --font-display: 'Barlow Condensed', 'Oswald', sans-serif;
   --font-body: 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, sans-serif;

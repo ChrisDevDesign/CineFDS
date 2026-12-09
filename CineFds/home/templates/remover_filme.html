@@ -36,7 +36,7 @@
               <td>{{ movie.category.category_name }}</td>
               <td class="tabular">R$ {{ movie.price }},00</td>
               <td>
-                <form method="post" action="{% url 'remover_filme' %}" onsubmit="return confirm('Excluir o filme &quot;{{ movie.movie_name|escapejs }}&quot;?')">
+                <form method="post" action="{% url 'remover_filme' %}" data-confirm="Excluir o filme {{ movie.movie_name }}?">
                   {% csrf_token %}
                   <input type="hidden" name="filme_uid" value="{{ movie.uid }}">
                   <button type="submit" class="btn btn-danger-outline btn-sm">Excluir</button>

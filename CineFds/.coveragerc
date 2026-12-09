@@ -1,0 +1,12 @@
+[run]
+source = home
+branch = True
+omit =
+    home/migrations/*
+    home/tests.py
+    */__init__.py
+    home/management/commands/seed_cinefds.py
+
+[report]
+show_missing = True
+skip_covered = False
