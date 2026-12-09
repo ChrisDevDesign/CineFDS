@@ -10,7 +10,8 @@
   </div>
   <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
     <a href="{% url 'cadastro_filme' %}" class="btn btn-primary btn-sm">Novo filme</a>
-    <a href="{% url 'adicionar_comida' %}" class="btn btn-secondary btn-sm">Novo item de bomboniere</a>
+    <a href="{% url 'gerenciar_sessoes' %}" class="btn btn-secondary btn-sm">Salas e sessões</a>
+    <a href="{% url 'validar_ingresso' %}" class="btn btn-secondary btn-sm">Portaria (QR)</a>
   </div>
 </div>
 
@@ -18,6 +19,10 @@
   <div class="stat-tile">
     <div class="stat-value">{{ movies_count }}</div>
     <div class="stat-label">Filmes em cartaz</div>
+  </div>
+  <div class="stat-tile">
+    <div class="stat-value">{{ sessions_count }}</div>
+    <div class="stat-label">Sessões ativas</div>
   </div>
   <div class="stat-tile">
     <div class="stat-value">{{ categories_count }}</div>

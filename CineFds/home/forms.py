@@ -1,7 +1,8 @@
 from django import forms
 from django.contrib.auth.models import User
 from django.contrib.auth.password_validation import validate_password
-from .models import Movie, MovieCategory, Rating, Comida
+
+from .models import Comida, Movie, MovieCategory, Rating, Room, Session
 
 
 class MovieForm(forms.ModelForm):
@@ -72,6 +73,54 @@ class MovieForm(forms.ModelForm):
         }
 
 
+class RoomForm(forms.ModelForm):
+    class Meta:
+        model = Room
+        fields = ['name', 'slug', 'room_type', 'rows', 'cols', 'aisle_after_col']
+        labels = {
+            'name': 'Nome da sala',
+            'slug': 'Identificador (slug)',
+            'room_type': 'Formato',
+            'rows': 'Fileiras',
+            'cols': 'Poltronas por fileira',
+            'aisle_after_col': 'Corredor após a coluna',
+        }
+        widgets = {
+            'name': forms.TextInput(attrs={'class': 'field-input', 'placeholder': 'Ex.: Sala 5 · IMAX'}),
+            'slug': forms.TextInput(attrs={'class': 'field-input', 'spellcheck': 'false', 'placeholder': 'sala-5'}),
+            'room_type': forms.Select(attrs={'class': 'field-input'}),
+            'rows': forms.NumberInput(attrs={'class': 'field-input', 'min': 1, 'max': 26}),
+            'cols': forms.NumberInput(attrs={'class': 'field-input', 'min': 1, 'max': 24}),
+            'aisle_after_col': forms.NumberInput(attrs={'class': 'field-input', 'min': 1, 'max': 23}),
+        }
+
+
+class SessionForm(forms.ModelForm):
+    class Meta:
+        model = Session
+        fields = ['movie', 'room', 'session_date', 'start_time', 'price_override']
+        labels = {
+            'movie': 'Filme',
+            'room': 'Sala',
+            'session_date': 'Data da sessão',
+            'start_time': 'Horário',
+            'price_override': 'Preço diferenciado (opcional, R$)',
+        }
+        widgets = {
+            'movie': forms.Select(attrs={'class': 'field-input'}),
+            'room': forms.Select(attrs={'class': 'field-input'}),
+            'session_date': forms.DateInput(
+                format='%Y-%m-%d', attrs={'class': 'field-input', 'type': 'date'}
+            ),
+            'start_time': forms.TimeInput(
+                format='%H:%M', attrs={'class': 'field-input', 'type': 'time'}
+            ),
+            'price_override': forms.NumberInput(
+                attrs={'class': 'field-input', 'step': '0.01', 'min': '0.01', 'placeholder': 'Herda do filme'}
+            ),
+        }
+
+
 class CategoryForm(forms.ModelForm):
     class Meta:
         model = MovieCategory
@@ -120,12 +169,16 @@ class ProfileForm(forms.Form):
     username = forms.CharField(
         max_length=150,
         label='Nome de usuário',
-        widget=forms.TextInput(attrs={'class': 'field-input', 'spellcheck': 'false', 'autocomplete': 'username'}),
+        widget=forms.TextInput(
+            attrs={'class': 'field-input', 'spellcheck': 'false', 'autocomplete': 'username'}
+        ),
     )
     email = forms.EmailField(
         required=False,
         label='E-mail',
-        widget=forms.EmailInput(attrs={'class': 'field-input', 'spellcheck': 'false', 'autocomplete': 'email'}),
+        widget=forms.EmailInput(
+            attrs={'class': 'field-input', 'spellcheck': 'false', 'autocomplete': 'email'}
+        ),
     )
     password = forms.CharField(
         required=False,

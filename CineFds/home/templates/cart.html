@@ -18,16 +18,36 @@
           <div>
             <h1 style="font-size:2rem;">Seus ingressos</h1>
             {% if primary_movie %}
-              <p class="field-hint">{{ primary_movie.movie_name }} · Sessão {{ current_showtime }}</p>
+              <p class="field-hint tabular">
+                {{ primary_movie.movie_name }}
+                {% if current_session %}
+                  · {{ current_session.room.name }} · {{ current_session.date_label }} às {{ current_session.time_label }}
+                {% else %}
+                  · Sessão {{ current_showtime }}
+                {% endif %}
+              </p>
             {% endif %}
           </div>
 
-          {% if primary_movie and primary_movie.showtimes %}
+          {% if available_sessions %}
+            <form method="post" action="{% url 'update_cart_item' items.0.uid %}" style="display:flex; align-items:center; gap:0.5rem;">
+              {% csrf_token %}
+              <input type="hidden" name="action" value="set_showtime">
+              <label for="cart-showtime" class="field-label" style="margin:0;">Sessão:</label>
+              <select id="cart-showtime" name="session_uid" class="field-input" style="width:auto; padding:0.4rem 0.65rem;" data-auto-submit="true">
+                {% for sess in available_sessions %}
+                  <option value="{{ sess.uid }}" {% if current_session and sess.uid == current_session.uid %}selected{% endif %}>
+                    {{ sess.date_label }} · {{ sess.time_label }} ({{ sess.room.name }})
+                  </option>
+                {% endfor %}
+              </select>
+            </form>
+          {% elif primary_movie and primary_movie.showtimes %}
             <form method="post" action="{% url 'update_cart_item' items.0.uid %}" style="display:flex; align-items:center; gap:0.5rem;">
               {% csrf_token %}
               <input type="hidden" name="action" value="set_showtime">
               <label for="cart-showtime" class="field-label" style="margin:0;">Horário:</label>
-              <select id="cart-showtime" name="showtime" class="field-input" style="width:auto; padding:0.4rem 0.65rem;" onchange="this.form.submit()">
+              <select id="cart-showtime" name="showtime" class="field-input" style="width:auto; padding:0.4rem 0.65rem;" data-auto-submit="true">
                 {% for slot in primary_movie.showtimes %}
                   <option value="{{ slot }}" {% if slot == current_showtime %}selected{% endif %}>{{ slot }}</option>
                 {% endfor %}
@@ -40,13 +60,19 @@
           {% for item in items %}
             <div class="cart-item-row" data-testid="cart-item">
               <div class="cart-poster">
-                <img src="{{ item.movie.images }}" alt="{{ item.movie.movie_name }}" width="72" height="108" onerror="this.style.display='none';">
+                <img src="{{ item.movie.images }}" alt="{{ item.movie.movie_name }}" width="72" height="108" data-img-fallback="hide">
               </div>
 
               <div>
                 <h2 style="font-size:1.45rem;">{{ item.movie.movie_name }}</h2>
                 <div class="field-hint tabular">
-                  {{ item.movie.category.category_name }} · Sessão {{ item.showtime|default:"Sessão única" }} · Unitário R$ {{ item.unit_price|floatformat:2 }}
+                  {{ item.movie.category.category_name }} ·
+                  {% if item.session %}
+                    {{ item.session.room.name }} ({{ item.session.date_label }} {{ item.session.time_label }})
+                  {% else %}
+                    Sessão {{ item.showtime|default:"Sessão única" }}
+                  {% endif %}
+                  · Unitário R$ {{ item.unit_price|floatformat:2 }}
                 </div>
 
                 <div class="cart-controls">

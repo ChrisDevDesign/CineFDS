@@ -1,0 +1,107 @@
+{% extends "base_admin.html" %}
+
+{% block admin_title %}Auditoria{% endblock %}
+
+{% block admin_content %}
+<div style="display:flex; flex-direction:column; gap:1.5rem;">
+  <div class="panel">
+    <h1 style="font-size:2.1rem; margin-bottom:0.35rem;">Trilha de auditoria</h1>
+    <p class="field-hint" style="margin-bottom:1.25rem;">Registro imutável e somente leitura de alterações administrativas e eventos da portaria.</p>
+
+    <form method="get" action="{% url 'auditoria_adm' %}" style="display:flex; flex-wrap:wrap; gap:0.75rem; align-items:flex-end;">
+      <div class="field-group" style="margin-bottom:0; min-width:170px;">
+        <label for="audit-entity" class="field-label">Entidade</label>
+        <select id="audit-entity" name="entity_type" class="field-input">
+          <option value="">Todas</option>
+          {% for ent in entity_choices %}
+            <option value="{{ ent }}" {% if filters.entity_type == ent %}selected{% endif %}>{{ ent }}</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div class="field-group" style="margin-bottom:0; min-width:190px;">
+        <label for="audit-action" class="field-label">Ação</label>
+        <select id="audit-action" name="action" class="field-input">
+          <option value="">Todas</option>
+          {% for code, label in action_choices %}
+            <option value="{{ code }}" {% if filters.action == code %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div class="field-group" style="margin-bottom:0; flex:1; min-width:200px;">
+        <label for="audit-q" class="field-label">Buscar operador ou item</label>
+        <input id="audit-q" type="search" name="q" value="{{ filters.q }}" placeholder="Usuário, título ou código…">
+      </div>
+
+      <button type="submit" class="btn btn-primary btn-sm">Filtrar</button>
+      {% if filters.entity_type or filters.action or filters.q %}
+        <a href="{% url 'auditoria_adm' %}" class="btn btn-ghost btn-sm">Limpar</a>
+      {% endif %}
+    </form>
+  </div>
+
+  {% if page_obj.object_list %}
+    <div class="data-table-wrap">
+      <table class="data-table">
+        <caption class="sr-only">Eventos registrados na trilha de auditoria administrativa</caption>
+        <thead>
+          <tr>
+            <th scope="col">Data e hora</th>
+            <th scope="col">Operador</th>
+            <th scope="col">Ação</th>
+            <th scope="col">Entidade</th>
+            <th scope="col">Detalhes</th>
+            <th scope="col">IP</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for log in page_obj %}
+            <tr>
+              <td class="tabular">{{ log.created_at|date:"d/m/Y H:i:s" }}</td>
+              <td style="font-weight:600;">{{ log.actor_username|default:"sistema" }}</td>
+              <td>
+                <span class="audit-badge is-{{ log.action }}">{{ log.get_action_display }}</span>
+              </td>
+              <td>
+                <div style="font-weight:600;">{{ log.entity_type }}</div>
+                <div class="field-hint">{{ log.entity_label|default:log.entity_id }}</div>
+              </td>
+              <td>
+                {% if log.changes %}
+                  <details class="audit-details">
+                    <summary>Ver alterações</summary>
+                    <pre>{{ log.changes }}</pre>
+                  </details>
+                {% else %}
+                  <span class="field-hint">—</span>
+                {% endif %}
+              </td>
+              <td class="tabular">{{ log.ip_address|default:"—" }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    {% if page_obj.paginator.num_pages > 1 %}
+      <nav class="pagination-nav" aria-label="Paginação de auditoria">
+        <span class="field-hint tabular">Página {{ page_obj.number }} de {{ page_obj.paginator.num_pages }} ({{ page_obj.paginator.count }} eventos)</span>
+        <div style="display:flex; gap:0.5rem;">
+          {% if page_obj.has_previous %}
+            <a href="?page={{ page_obj.previous_page_number }}&entity_type={{ filters.entity_type|urlencode }}&action={{ filters.action|urlencode }}&q={{ filters.q|urlencode }}" class="btn btn-secondary btn-sm">Anterior</a>
+          {% endif %}
+          {% if page_obj.has_next %}
+            <a href="?page={{ page_obj.next_page_number }}&entity_type={{ filters.entity_type|urlencode }}&action={{ filters.action|urlencode }}&q={{ filters.q|urlencode }}" class="btn btn-secondary btn-sm">Próxima</a>
+          {% endif %}
+        </div>
+      </nav>
+    {% endif %}
+  {% else %}
+    <div class="empty-state">
+      <h2>Nenhum evento encontrado</h2>
+      <p>Ainda não há registros de auditoria para os filtros informados.</p>
+    </div>
+  {% endif %}
+</div>
+{% endblock %}

@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load l10n %}
+{% load static %}
 
 {% block title %}{{ movie.movie_name }} — CineFDS{% endblock %}
 
@@ -18,9 +18,9 @@
           width="320"
           height="480"
           fetchpriority="high"
-          onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';"
+          data-img-fallback="next"
         >
-        <div class="poster-fallback" style="display:none;">
+        <div class="poster-fallback" hidden>
           <span>{{ movie.movie_name }}</span>
         </div>
       </div>
@@ -52,12 +52,50 @@
 
       <div class="booking-box">
         <h2>Reservar ingressos</h2>
+
+        {% if date_tabs %}
+          <nav class="filter-bar date-filter-bar" aria-label="Datas com sessão disponível">
+            {% for d in date_tabs %}
+              <a
+                href="{% url 'movie_detail' movie.uid %}?data={{ d.iso }}"
+                class="filter-chip {% if d.active %}is-active{% endif %}"
+                {% if d.active %}aria-current="true"{% endif %}
+              >{{ d.label }}</a>
+            {% endfor %}
+          </nav>
+        {% endif %}
+
         <form method="post" action="{% url 'add-cart' movie.uid %}" id="detail-booking-form">
           {% csrf_token %}
 
-          {% if movie.showtimes %}
-            <div class="field-group">
-              <span class="field-label">Escolha o horário da sessão</span>
+          {% if room_groups %}
+            <fieldset class="session-fieldset">
+              <legend class="field-label">Escolha a sala e o horário</legend>
+              {% for group in room_groups %}
+                <div class="room-group">
+                  <div class="room-group-header">
+                    <span>{{ group.room.name }}</span>
+                    <span class="field-hint tabular">{{ group.room.capacity }} lugares</span>
+                  </div>
+                  <div class="radio-pills">
+                    {% for sess in group.sessions %}
+                      <label class="radio-pill">
+                        <input
+                          type="radio"
+                          name="session_uid"
+                          value="{{ sess.uid }}"
+                          {% if sess.uid|stringformat:"s" == first_session_uid %}checked{% endif %}
+                        >
+                        <span>{{ sess.time_label }}</span>
+                      </label>
+                    {% endfor %}
+                  </div>
+                </div>
+              {% endfor %}
+            </fieldset>
+          {% elif movie.showtimes %}
+            <fieldset class="session-fieldset">
+              <legend class="field-label">Escolha o horário da sessão</legend>
               <div class="radio-pills">
                 {% for slot in movie.showtimes %}
                   <label class="radio-pill">
@@ -66,7 +104,7 @@
                   </label>
                 {% endfor %}
               </div>
-            </div>
+            </fieldset>
           {% else %}
             <input type="hidden" name="showtime" value="Sessão única">
           {% endif %}
@@ -75,7 +113,7 @@
             <div class="qty-card">
               <div>
                 <div style="font-weight:600;">Inteira</div>
-                <div class="field-hint tabular">R$ {{ movie.price }},00</div>
+                <div class="field-hint tabular" id="display_unit_inteira">R$ {{ movie.price }},00</div>
               </div>
               <div class="qty-control">
                 <button type="button" class="qty-btn" data-target="inteira_qty" data-delta="-1" aria-label="Diminuir inteira">−</button>
@@ -88,7 +126,7 @@
             <div class="qty-card">
               <div>
                 <div style="font-weight:600;">Meia-entrada</div>
-                <div class="field-hint tabular">R$ {{ movie.half_price|floatformat:2 }}</div>
+                <div class="field-hint tabular" id="display_unit_meia">R$ {{ movie.half_price|floatformat:2 }}</div>
               </div>
               <div class="qty-control">
                 <button type="button" class="qty-btn" data-target="meia_qty" data-delta="-1" aria-label="Diminuir meia-entrada">−</button>
@@ -152,7 +190,7 @@
         {% for rel in related_movies %}
           <article class="poster-card">
             <a href="{% url 'movie_detail' rel.uid %}" class="poster-link">
-              <img src="{{ rel.images }}" alt="Pôster de {{ rel.movie_name }}" width="260" height="390" loading="lazy">
+              <img src="{{ rel.images }}" alt="Pôster de {{ rel.movie_name }}" width="260" height="390" loading="lazy" data-img-fallback="hide">
             </a>
             <div class="poster-info">
               <h3 class="poster-title"><a href="{% url 'movie_detail' rel.uid %}">{{ rel.movie_name }}</a></h3>
@@ -167,48 +205,9 @@
     </section>
   {% endif %}
 </div>
+{{ detail_config|json_script:"detail-config" }}
 {% endblock %}
 
 {% block extra_scripts %}
-<script>
-  (function () {
-    const unitPrice = parseFloat("{{ movie.price|unlocalize }}");
-    const inteiraInput = document.getElementById('inteira_qty');
-    const meiaInput = document.getElementById('meia_qty');
-    const displayInteira = document.getElementById('display_inteira_qty');
-    const displayMeia = document.getElementById('display_meia_qty');
-    const subtotalEl = document.getElementById('detail-subtotal');
-    const countEl = document.getElementById('detail-ticket-count');
-    const submitBtn = document.getElementById('detail-submit-btn');
-
-    function formatBRL(val) {
-      return 'R$ ' + val.toFixed(2).replace('.', ',');
-    }
-
-    function refresh() {
-      const i = parseInt(inteiraInput.value, 10) || 0;
-      const m = parseInt(meiaInput.value, 10) || 0;
-      const totalQty = i + m;
-      const total = i * unitPrice + m * (unitPrice * 0.5);
-
-      displayInteira.textContent = i;
-      displayMeia.textContent = m;
-      subtotalEl.textContent = formatBRL(total);
-      countEl.textContent = totalQty === 1 ? '1 ingresso selecionado' : `${totalQty} ingressos selecionados`;
-      submitBtn.disabled = totalQty === 0;
-    }
-
-    document.querySelectorAll('.qty-btn').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const input = document.getElementById(btn.dataset.target);
-        const delta = parseInt(btn.dataset.delta, 10);
-        const next = Math.max(0, Math.min(10, (parseInt(input.value, 10) || 0) + delta));
-        input.value = next;
-        refresh();
-      });
-    });
-
-    refresh();
-  })();
-</script>
+<script src="{% static 'js/movie-detail.js' %}" defer></script>
 {% endblock %}

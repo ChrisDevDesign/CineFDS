@@ -1,4 +1,4 @@
-from datetime import time
+from datetime import time, timedelta
 from decimal import Decimal
 from pathlib import Path
 import shutil
@@ -6,8 +6,9 @@ import shutil
 from django.conf import settings
 from django.contrib.auth.models import User
 from django.core.management.base import BaseCommand
+from django.utils import timezone
 
-from home.models import Comida, Movie, MovieCategory
+from home.models import Comida, Movie, MovieCategory, Room, Session
 
 
 SAMPLE_CATEGORIES = [
@@ -17,6 +18,13 @@ SAMPLE_CATEGORIES = [
     'Animação',
     'Ação',
     'Comédia',
+]
+
+SAMPLE_ROOMS = [
+    {'slug': 'sala-1', 'name': 'Sala 1 · Padrão', 'room_type': 'padrao', 'rows': 8, 'cols': 12},
+    {'slug': 'sala-2', 'name': 'Sala 2 · IMAX', 'room_type': 'imax', 'rows': 8, 'cols': 12},
+    {'slug': 'sala-3', 'name': 'Sala 3 · VIP', 'room_type': 'vip', 'rows': 6, 'cols': 10},
+    {'slug': 'sala-4', 'name': 'Sala 4 · 3D', 'room_type': '3d', 'rows': 8, 'cols': 12},
 ]
 
 SAMPLE_MOVIES = [
@@ -32,6 +40,7 @@ SAMPLE_MOVIES = [
             'o desaparecimento de seu marido durante a ditadura militar. Ela precisa '
             'reconstruir a rotina da família enquanto luta por memória e justiça.'
         ),
+        'room_slug': 'sala-1',
         'horarios': [time(14, 30), time(17, 20), time(20, 10), time(22, 30)],
     },
     {
@@ -45,6 +54,7 @@ SAMPLE_MOVIES = [
             'Paul Atreides se une a Chani e aos Fremen em uma jornada decisiva pelo '
             'deserto de Arrakis, confrontado entre o destino do universo e quem ele ama.'
         ),
+        'room_slug': 'sala-2',
         'horarios': [time(15, 0), time(18, 15), time(21, 30), None],
     },
     {
@@ -58,6 +68,7 @@ SAMPLE_MOVIES = [
             'A trajetória do físico J. Robert Oppenheimer à frente do Projeto Manhattan '
             'e o peso histórico, político e pessoal da criação da bomba atômica.'
         ),
+        'room_slug': 'sala-3',
         'horarios': [time(14, 0), time(17, 45), time(21, 15), None],
     },
     {
@@ -71,6 +82,7 @@ SAMPLE_MOVIES = [
             'Com a chegada da adolescência de Riley, a sala de controle mental passa por '
             'uma reforma inesperada para abrir espaço a novas emoções lideradas pela Ansiedade.'
         ),
+        'room_slug': 'sala-4',
         'horarios': [time(13, 30), time(15, 45), time(18, 0), time(20, 15)],
     },
     {
@@ -84,6 +96,7 @@ SAMPLE_MOVIES = [
             'A família Kim, desempregada e vivendo em um porão apertado em Seul, '
             'infiltra-se gradualmente na rotina luxuosa dos abastados Park até um encontro inesperado.'
         ),
+        'room_slug': 'sala-1',
         'horarios': [time(16, 10), time(19, 0), time(21, 45), None],
     },
     {
@@ -97,6 +110,7 @@ SAMPLE_MOVIES = [
             'Em um deserto pós-apocalíptico, Max se junta à Imperatriz Furiosa em uma fuga '
             'implacável contra o tirano Immortan Joe e seu exército motorizado.'
         ),
+        'room_slug': 'sala-2',
         'horarios': [time(17, 0), time(19, 40), time(22, 10), None],
     },
 ]
@@ -112,10 +126,9 @@ SAMPLE_COMIDAS = [
 
 
 class Command(BaseCommand):
-    help = 'Popula o banco local do CineFDS com usuários, gêneros, filmes e bomboniere.'
+    help = 'Popula o banco local do CineFDS com usuários, gêneros, salas, filmes, sessões e bomboniere.'
 
     def handle(self, *args, **options):
-        # Usuários de desenvolvimento
         if not User.objects.filter(username='adm123').exists():
             User.objects.create_superuser('adm123', 'admin@cinefds.local', 'admin123')
             self.stdout.write(self.style.SUCCESS('Superusuário "adm123" criado (senha: admin123).'))
@@ -124,17 +137,34 @@ class Command(BaseCommand):
             User.objects.create_user('cliente', 'cliente@cinefds.local', 'cinema123')
             self.stdout.write(self.style.SUCCESS('Usuário "cliente" criado (senha: cinema123).'))
 
-        # Gêneros
         cat_map = {}
         for name in SAMPLE_CATEGORIES:
             cat, _ = MovieCategory.objects.get_or_create(category_name=name)
             cat_map[name] = cat
 
-        # Filmes
+        room_map = {}
+        for rdata in SAMPLE_ROOMS:
+            room, _ = Room.objects.get_or_create(
+                slug=rdata['slug'],
+                defaults={
+                    'name': rdata['name'],
+                    'room_type': rdata['room_type'],
+                    'rows': rdata['rows'],
+                    'cols': rdata['cols'],
+                    'aisle_after_col': rdata['cols'] // 2,
+                    'is_active': True,
+                },
+            )
+            room_map[rdata['slug']] = room
+
+        today = timezone.localdate()
+        tomorrow = today + timedelta(days=1)
+
         created_movies = 0
+        created_sessions = 0
         for data in SAMPLE_MOVIES:
             h1, h2, h3, h4 = data['horarios']
-            _, created = Movie.objects.get_or_create(
+            movie, created = Movie.objects.get_or_create(
                 movie_name=data['movie_name'],
                 defaults={
                     'category': cat_map[data['category']],
@@ -152,7 +182,23 @@ class Command(BaseCommand):
             if created:
                 created_movies += 1
 
-        # Prepara imagem local de pipoca se existir nos assets estáticos
+            room = room_map[data['room_slug']]
+            for target_date in (today, tomorrow):
+                for slot in (h1, h2, h3, h4):
+                    if slot is None:
+                        continue
+                    if not Session.objects.filter(
+                        room=room, session_date=target_date, start_time=slot
+                    ).exists():
+                        Session.objects.create(
+                            movie=movie,
+                            room=room,
+                            session_date=target_date,
+                            start_time=slot,
+                            is_active=True,
+                        )
+                        created_sessions += 1
+
         media_comidas_dir = Path(settings.MEDIA_ROOT) / 'comidas'
         media_comidas_dir.mkdir(parents=True, exist_ok=True)
         demo_popcorn = (
@@ -165,7 +211,6 @@ class Command(BaseCommand):
                 shutil.copy2(demo_popcorn, target)
             popcorn_rel_path = 'comidas/pipoca-cinefds.jpg'
 
-        # Comidas
         created_foods = 0
         for item in SAMPLE_COMIDAS:
             defaults = {'preco': item['preco']}
@@ -179,6 +224,8 @@ class Command(BaseCommand):
 
         self.stdout.write(
             self.style.SUCCESS(
-                f'Seed concluído: {len(cat_map)} gêneros, {created_movies} filmes novos, {created_foods} itens de bomboniere novos.'
+                f'Seed concluído: {len(cat_map)} gêneros, {len(room_map)} salas, '
+                f'{created_movies} filmes novos, {created_sessions} sessões novas, '
+                f'{created_foods} itens de bomboniere novos.'
             )
         )

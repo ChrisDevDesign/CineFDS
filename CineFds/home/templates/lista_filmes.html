@@ -29,7 +29,7 @@
         {% for movie in movies %}
           <tr>
             <td>
-              <img src="{{ movie.images }}" alt="{{ movie.movie_name }}" width="40" height="58" loading="lazy" class="table-thumb" onerror="this.style.visibility='hidden';">
+              <img src="{{ movie.images }}" alt="{{ movie.movie_name }}" width="40" height="58" loading="lazy" class="table-thumb" data-img-fallback="invisible">
             </td>
             <td style="font-weight:600;">{{ movie.movie_name }}</td>
             <td>{{ movie.category.category_name }}</td>
@@ -39,7 +39,7 @@
             <td>
               <div class="table-actions">
                 <a href="{% url 'editar_filme' movie.uid %}" class="btn btn-secondary btn-sm">Editar</a>
-                <form method="post" action="{% url 'remover_filme' %}" onsubmit="return confirm('Excluir o filme &quot;{{ movie.movie_name|escapejs }}&quot;?')">
+                <form method="post" action="{% url 'remover_filme' %}" data-confirm="Excluir o filme {{ movie.movie_name }}?">
                   {% csrf_token %}
                   <input type="hidden" name="filme_uid" value="{{ movie.uid }}">
                   <button type="submit" class="btn btn-danger-outline btn-sm">Excluir</button>

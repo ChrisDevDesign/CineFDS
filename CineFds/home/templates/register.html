@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load static %}
 
 {% block title %}Criar conta — CineFDS{% endblock %}
 
@@ -8,6 +9,21 @@
     <div class="auth-card">
       <h1>Criar conta</h1>
       <p class="auth-sub">Cadastre-se em segundos para comprar ingressos online.</p>
+
+      {% if retry_after %}
+        <div id="login-rate-limit-alert" class="rate-limit-box" role="alert" tabindex="-1">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" style="flex-shrink:0; margin-top:2px;">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+            <line x1="12" y1="8" x2="12" y2="12"/>
+            <line x1="12" y1="16" x2="12.01" y2="16"/>
+          </svg>
+          <div>
+            <div class="rate-limit-title">Limite temporário de cadastros</div>
+            <div>Por segurança, aguarde <strong id="login-retry-seconds" class="tabular">{{ retry_after }}s</strong> antes de tentar novamente.</div>
+          </div>
+        </div>
+        <div id="login-retry-status" class="sr-only" role="status" aria-live="polite"></div>
+      {% endif %}
 
       <form method="post" action="{% url 'register' %}" class="form-stack">
         {% csrf_token %}

@@ -31,9 +31,9 @@
               width="260"
               height="390"
               loading="lazy"
-              onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';"
+              data-img-fallback="next"
             >
-            <div class="poster-fallback" style="display:none;">
+            <div class="poster-fallback" hidden>
               <span>{{ movie.movie_name }}</span>
             </div>
           </a>

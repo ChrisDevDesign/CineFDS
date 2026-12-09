@@ -40,8 +40,16 @@
         <div class="ticket-facts">
           <div>
             <div class="ticket-fact-label">Sessão</div>
-            <div class="ticket-fact-value">{{ order.showtime|default:"Sessão única" }}</div>
+            <div class="ticket-fact-value">
+              {% if order.session_date_snapshot %}{{ order.session_date_snapshot|date:"d/m/Y" }} · {% endif %}{{ order.showtime|default:"Sessão única" }}
+            </div>
           </div>
+          {% if order.room_name_snapshot %}
+            <div>
+              <div class="ticket-fact-label">Sala</div>
+              <div class="ticket-fact-value">{{ order.room_name_snapshot }}</div>
+            </div>
+          {% endif %}
           <div>
             <div class="ticket-fact-label">Assentos</div>
             <div class="ticket-fact-value">{{ order.seats_summary|default:"Livre" }}</div>
@@ -53,6 +61,16 @@
           <div>
             <div class="ticket-fact-label">Titular</div>
             <div class="ticket-fact-value">{{ order.payer_name }}</div>
+          </div>
+          <div>
+            <div class="ticket-fact-label">Status</div>
+            <div>
+              {% if order.is_checked_in %}
+                <span class="ticket-status-pill is-used">Validado na portaria ({{ order.checked_in_at|date:"d/m H:i" }})</span>
+              {% else %}
+                <span class="ticket-status-pill is-valid">Válido para entrada</span>
+              {% endif %}
+            </div>
           </div>
           {% if order.foods_summary %}
             <div style="grid-column: 1 / -1;">
@@ -70,41 +88,17 @@
           <div class="ticket-fact-label" style="margin-top:0.2rem;">{{ order.get_payment_method_display }}</div>
         </div>
 
-        <svg class="ticket-barcode" viewBox="0 0 180 56" role="img" aria-label="Código de barras do ingresso {{ order.code }}">
-          <rect x="4" y="4" width="3" height="44" fill="#161412"/>
-          <rect x="10" y="4" width="1.5" height="44" fill="#161412"/>
-          <rect x="15" y="4" width="4" height="44" fill="#161412"/>
-          <rect x="23" y="4" width="2" height="44" fill="#161412"/>
-          <rect x="28" y="4" width="5" height="44" fill="#161412"/>
-          <rect x="37" y="4" width="2" height="44" fill="#161412"/>
-          <rect x="42" y="4" width="1.5" height="44" fill="#161412"/>
-          <rect x="47" y="4" width="4" height="44" fill="#161412"/>
-          <rect x="55" y="4" width="3" height="44" fill="#161412"/>
-          <rect x="62" y="4" width="1.5" height="44" fill="#161412"/>
-          <rect x="67" y="4" width="5" height="44" fill="#161412"/>
-          <rect x="76" y="4" width="2" height="44" fill="#161412"/>
-          <rect x="82" y="4" width="3" height="44" fill="#161412"/>
-          <rect x="89" y="4" width="2" height="44" fill="#161412"/>
-          <rect x="94" y="4" width="4" height="44" fill="#161412"/>
-          <rect x="102" y="4" width="1.5" height="44" fill="#161412"/>
-          <rect x="107" y="4" width="3" height="44" fill="#161412"/>
-          <rect x="114" y="4" width="5" height="44" fill="#161412"/>
-          <rect x="123" y="4" width="2" height="44" fill="#161412"/>
-          <rect x="129" y="4" width="3" height="44" fill="#161412"/>
-          <rect x="136" y="4" width="1.5" height="44" fill="#161412"/>
-          <rect x="141" y="4" width="4" height="44" fill="#161412"/>
-          <rect x="149" y="4" width="2" height="44" fill="#161412"/>
-          <rect x="155" y="4" width="5" height="44" fill="#161412"/>
-          <rect x="164" y="4" width="2" height="44" fill="#161412"/>
-          <rect x="170" y="4" width="4" height="44" fill="#161412"/>
-        </svg>
+        <div class="ticket-qr-frame" role="img" aria-label="QR Code assinado do ingresso {{ order.code }}">
+          {{ ticket_qr_svg|safe }}
+          <span class="ticket-fact-label tabular" translate="no">{{ order.code }}</span>
+        </div>
 
         <div class="ticket-fact-label tabular">Emitido em {{ order.created_at|date:"d/m/Y" }}</div>
       </div>
     </article>
 
     <div class="ticket-actions">
-      <button type="button" class="btn btn-primary btn-lg" onclick="window.print()">Imprimir ou salvar PDF</button>
+      <button type="button" class="btn btn-primary btn-lg" data-action="print">Imprimir ou salvar PDF</button>
       <a href="{% url 'usuario' %}" class="btn btn-secondary btn-lg">Meus ingressos</a>
       <a href="{% url 'home' %}" class="btn btn-ghost btn-lg">Voltar à programação</a>
     </div>

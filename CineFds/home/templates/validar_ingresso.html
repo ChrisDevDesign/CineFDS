@@ -1,0 +1,121 @@
+{% extends "base_admin.html" %}
+{% load static %}
+
+{% block admin_title %}Portaria (Validação de QR){% endblock %}
+
+{% block admin_content %}
+<div style="display:flex; flex-direction:column; gap:1.5rem;">
+  <div class="panel">
+    <h1 style="font-size:2.1rem; margin-bottom:0.35rem;">Portaria e check-in de ingressos</h1>
+    <p class="field-hint" style="margin-bottom:1.25rem;">Cole o token assinado ou a URL completa lida do QR Code do ingresso. A consulta (GET) não altera o estado até a confirmação explícita.</p>
+
+    <form method="get" action="{% url 'validar_ingresso' %}" class="form-stack" style="display:flex; gap:0.75rem; align-items:flex-end; flex-wrap:wrap;">
+      <div class="field-group" style="flex:1; min-width:260px; margin-bottom:0;">
+        <label for="portaria-token" class="field-label">Token ou URL do QR Code</label>
+        <input
+          id="portaria-token"
+          type="text"
+          name="token"
+          value="{{ token_value|default:'' }}"
+          placeholder="Ex.: CFDS-AB12CD34:..."
+          autocomplete="off"
+          spellcheck="false"
+          required
+        >
+      </div>
+      <button type="submit" class="btn btn-primary">Consultar ingresso</button>
+    </form>
+
+    {% if result_status %}
+      <div
+        id="portaria-result-card"
+        class="portaria-result is-{{ result_status }}"
+        tabindex="-1"
+        role="{% if result_status == 'invalid' or result_status == 'replay' %}alert{% else %}status{% endif %}"
+      >
+        <div class="portaria-result-head">
+          {% if result_status == 'valid' or result_status == 'ready' %}
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="10"/>
+              <path d="m9 12 2 2 4-4"/>
+            </svg>
+          {% elif result_status == 'replay' %}
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/>
+              <path d="M12 9v4M12 17h.01"/>
+            </svg>
+          {% else %}
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="10"/>
+              <path d="m15 9-6 6M9 9l6 6"/>
+            </svg>
+          {% endif %}
+          <div>
+            <div class="portaria-result-title">
+              {% if result_status == 'valid' %}
+                Entrada confirmada
+              {% elif result_status == 'ready' %}
+                Ingresso autêntico (pronto para check-in)
+              {% elif result_status == 'replay' %}
+                Ingresso já utilizado (bloqueado)
+              {% else %}
+                Ingresso inválido
+              {% endif %}
+            </div>
+            <p style="margin:0.15rem 0 0; font-size:0.95rem;">{{ result_message }}</p>
+          </div>
+        </div>
+
+        {% if order %}
+          <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(170px, 1fr)); gap:0.85rem; padding-top:0.75rem; border-top:1px solid rgba(243, 239, 230, 0.14);">
+            <div>
+              <div style="font-size:0.78rem; color:var(--ink-muted);">Código</div>
+              <div class="tabular" style="font-weight:700;">{{ order.code }}</div>
+            </div>
+            <div>
+              <div style="font-size:0.78rem; color:var(--ink-muted);">Filme</div>
+              <div style="font-weight:600;">{{ order.movie_name_snapshot }}</div>
+            </div>
+            <div>
+              <div style="font-size:0.78rem; color:var(--ink-muted);">Sala / Sessão</div>
+              <div class="tabular" style="font-weight:600;">
+                {% if order.room_name_snapshot %}{{ order.room_name_snapshot }} · {% endif %}{{ order.showtime }}
+              </div>
+            </div>
+            <div>
+              <div style="font-size:0.78rem; color:var(--ink-muted);">Assentos</div>
+              <div class="tabular" style="font-weight:700;">{{ order.seats_summary }}</div>
+            </div>
+            <div>
+              <div style="font-size:0.78rem; color:var(--ink-muted);">Titular</div>
+              <div>{{ order.payer_name|default:order.user.username }}</div>
+            </div>
+            {% if order.checked_in_at %}
+              <div>
+                <div style="font-size:0.78rem; color:var(--ink-muted);">Check-in registrado em</div>
+                <div class="tabular">{{ order.checked_in_at|date:"d/m/Y H:i:s" }}{% if order.checked_in_by %} ({{ order.checked_in_by.username }}){% endif %}</div>
+              </div>
+            {% endif %}
+          </div>
+        {% endif %}
+
+        <div style="display:flex; flex-wrap:wrap; gap:0.65rem; align-items:center; padding-top:0.35rem;">
+          {% if result_status == 'ready' and order %}
+            <form method="post" action="{% url 'validar_ingresso' %}">
+              {% csrf_token %}
+              <input type="hidden" name="token" value="{{ token_value }}">
+              <input type="hidden" name="action" value="checkin">
+              <button type="submit" class="btn btn-primary">Confirmar entrada</button>
+            </form>
+          {% endif %}
+          <button type="button" id="btn-validate-next" class="btn btn-secondary btn-sm">Validar próximo ingresso</button>
+        </div>
+      </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+  <script src="{% static 'js/portaria.js' %}" defer></script>
+{% endblock %}

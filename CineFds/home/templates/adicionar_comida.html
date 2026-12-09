@@ -49,7 +49,7 @@
               <td style="font-weight:600;">{{ comida.nome }}</td>
               <td class="tabular">R$ {{ comida.preco|floatformat:2 }}</td>
               <td>
-                <form method="post" action="{% url 'remover_comida' %}" onsubmit="return confirm('Remover &quot;{{ comida.nome|escapejs }}&quot; da bomboniere?')">
+                <form method="post" action="{% url 'remover_comida' %}" data-confirm="Remover {{ comida.nome }} da bomboniere?">
                   {% csrf_token %}
                   <input type="hidden" name="comida" value="{{ comida.id }}">
                   <button type="submit" class="btn btn-danger-outline btn-sm">Remover</button>
