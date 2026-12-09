@@ -1,6 +1,6 @@
-# CineFDS — Auditoria funcional e plano de remodelação
+# CineFDS: Auditoria funcional e plano de remodelação
 
-09/12/2026 · Júlia
+09/12/2026 · Christian / Júlia
 
 ## Legenda e regras
 
@@ -14,18 +14,21 @@
 
 Um item só vira `[V]` depois de passar pelas quatro etapas: corrigir, conferir, recomeçar se falhar, e só então marcar.
 
-1. Corrigir na cópia de trabalho local (sem mexer no repositório original `julsales/CineFDS`).
+1. Corrigir na cópia de trabalho local (`C:\Users\julia\Documents\GitHub\CineFDS`, sem mexer no repositório original `julsales/CineFDS`).
 2. Conferir com teste automatizado novo (Django `TestCase`) que falha no comportamento antigo e passa no corrigido, além de verificação visual em navegador para itens de UI.
 3. Rodar checagem do Django (`manage.py check`), migrações e a suíte inteira de testes.
 4. Se não passar, voltar ao passo 1 ou marcar `[-]`/`[F]` explicando o motivo.
 
-Limites combinados: novo repositório separado `ChrisDevDesign/CineFDS`, sem alterar `julsales/CineFDS` nem o fork legado `ChrisDevDesign/cinema-fds`.
+Limites combinados:
+- Repositório ativo: `C:\Users\julia\Documents\GitHub\CineFDS` (`ChrisDevDesign/CineFDS`, público).
+- Fase 2 (`#21` a `#30`): modo **somente planejamento** neste momento; nenhum arquivo de código em `CineFds/` foi alterado para a Fase 2.
+- `README2.md` permanece apenas local (listado em `.git/info/exclude`) até a conclusão da Fase 2.
 
 ---
 
 ## Painel de acompanhamento
 
-Resumo: **19 `[V]` · 0 `[C]` · 0 `[-]` · 0 `[F]` · 0 `[ ]`** · `python manage.py check` sem erros · **7/7 testes Django passando** (`home.tests.CineFDSAuditTests`) · verificação visual feita via renderização real em Edge headless (desktop e mobile, 2 rodadas com correção de pôsteres e responsivo) · commit local pronto aguardando `gh auth refresh -s workflow` + `git push -u origin main` para subir ao novo repositório `ChrisDevDesign/CineFDS`.
+Resumo: **21 `[V]` · 0 `[C]` · 0 `[-]` · 0 `[F]` · 10 `[ ]`** · Fase 1 concluída (`#1`–`#20`) e `README.md` refinado (`#31`) · **8/8 testes Django passando** (`home.tests.CineFDSAuditTests`) · WCAG 2.2 AA/AAA auditado em `AUDITORIA_A11Y_UX.md` · Fase 2 (`#21`–`#30`) planejada ponta a ponta por 3 agentes especializados, aguardando aprovação para iniciar a implementação.
 
 | # | Status | Gravidade | Bug / Item | Onde |
 | :--- | :--- | :--- | :--- | :--- |
@@ -40,14 +43,26 @@ Resumo: **19 `[V]` · 0 `[C]` · 0 `[-]` · 0 `[F]` · 0 `[ ]`** · `python mana
 | 9 | `[V]` | Alto | Preço de comida quebra com vírgula pt-BR no JS e imagens de comidas ficam fora de `MEDIA_ROOT` | `escolha_acento.html`, `models.py`, `seed_cinefds.py`, `static/img/pipoca-demo.jpg` |
 | 10 | `[V]` | Alto | Higiene do repositório e segurança (`node_modules` e `.env` versionados, possível XSS no SweetAlert, validação fraca no cadastro) | `.gitignore`, `.env.example`, `base.html`, `views.py`, `models.py` |
 | 11 | `[V]` | Médio | HTML inválido/duplicado, Bootstrap carregado 2x, `setTimeout` infinito na busca e dados quebrados em cards/modal | Todos os templates em `CineFds/home/templates/` |
-| 12 | `[V]` | Médio | Ambiente local e testes: Python 3.11 + `.venv`, comando `seed_cinefds`, suíte Django e CI GitHub Actions | `home/tests.py`, `seed_cinefds.py`, `.github/workflows/main_cinefds.yml` |
+| 12 | `[V]` | Médio | Ambiente local e testes: Python 3.11 + `.venv`, comando `seed_cinefds` e suíte Django | `home/tests.py`, `seed_cinefds.py` |
 | 13 | `[V]` | Alto | Fundação de Design System cinematográfico (tokens, tipografia, paleta, layout base e remoção de traços de IA) | `base.html`, `static/css/tokens.css`, `static/css/cinema.css` |
 | 14 | `[V]` | Alto | Remodelação da Home e Catálogo (Hero em cartaz + programação de filmes + página de detalhes + busca/filtros) | `home.html`, `movie_detail.html`, `search_results.html` |
 | 15 | `[V]` | Alto | Remodelação da Escolha de Assentos e Bomboniere (mapa real com fileiras A–H, tela, legenda e resumo lateral) | `escolha_acento.html` |
 | 16 | `[V]` | Alto | Remodelação do Carrinho, Checkout de Pagamento e Ingresso Digital real (imprimível/salvável em PDF) | `cart.html`, `payment.html`, `pag_fim.html` |
 | 17 | `[V]` | Médio | Remodelação de Autenticação e Área do Usuário (Login, Cadastro, Perfil e Histórico de Ingressos) | `login.html`, `register.html`, `usuario.html` |
 | 18 | `[V]` | Médio | Unificação e remodelação do Painel Administrativo (`base_admin.html` + CRUDs consistentes) | `base_admin.html`, `pagina_adm.html`, `lista_filmes.html` e CRUDs ADM |
-| 19 | `[V]` | Baixo | Atualização do `README.md` e limpeza de arquivos/assets legados não usados | `README.md`, remoção de `home.css`/`home.js`/`comidas/`/`cypress/` |
+| 19 | `[V]` | Baixo | Atualização do `README.md`, comparador Antes x Depois (GIF + GitHub Pages) e limpeza de legados | `README.md`, `Imagens/antes-e-depois.gif`, `docs/index.html` |
+| 20 | `[V]` | Alto | Auditoria UX/UI e Acessibilidade WCAG 2.2 AA/AAA (`web-design-guidelines` + `accessibility`) | `tokens.css`, `cinema.css`, templates, `AUDITORIA_A11Y_UX.md` |
+| 21 | `[ ]` | Crítico | **Fase 2 ·** Modelagem SQL relacional `Room` + `Session` e migrações expand-and-contract (`0019`/`0020`) | `home/models.py`, `home/services/scheduling.py`, `migrations/0019–0020`, `seed_cinefds.py` |
+| 22 | `[ ]` | Crítico | **Fase 2 ·** Reserva temporária de poltronas (`SeatHold` TTL 10 min) + lock concorrente SQLite/PostgreSQL | `home/models.py`, `home/services/reservations.py`, `cleanup_expired_holds.py`, `settings.py` |
+| 23 | `[ ]` | Crítico | **Fase 2 ·** Checkout idempotente (`Order.idempotency_key`) contra duplo clique, F5 e race condition | `home/models.py`, `home/views.py`, `payment.html`, `home/services/reservations.py` |
+| 24 | `[ ]` | Alto | **Fase 2 ·** API REST `/api/v1/` em Django puro (`/filmes/`, `/assentos/`, `/holds/`, `/reservas/`) + OpenAPI 3.1 (`/api/docs/`) | `home/api/*`, `home/templates/api_docs.html`, `home/urls.py` |
+| 25 | `[ ]` | Alto | **Fase 2 ·** Extração dos 3 `<script>` inline e 16 `on*=` para `static/js/*.js` + `SecurityHeadersMiddleware` (CSP `script-src 'self'`) | `home/static/js/*.js`, `home/middleware.py`, `settings.py`, templates |
+| 26 | `[ ]` | Alto | **Fase 2 ·** Rate limiting com cache (`home/ratelimit.py`) em `/login/`, `/register/` e API (HTTP 429 + `Retry-After` + UX acessível) | `home/ratelimit.py`, `settings.py`, `home/views.py`, `login.html`, `register.html` |
+| 27 | `[ ]` | Alto | **Fase 2 ·** Ingresso com QR Code SVG offline assinado (`segno` + `TimestampSigner`) + Portaria `/validar-ingresso/` anti-replay | `home/tickets.py`, `home/models.py`, `pag_fim.html`, `validar_ingresso.html`, `base_admin.html` |
+| 28 | `[ ]` | Médio | **Fase 2 ·** `AuditLog` administrativo imutável (`DateTimeField` + diff JSON) e visualização somente leitura paginada | `home/models.py`, `home/audit.py`, `home/views.py`, `auditoria_adm.html`, `home/admin.py` |
+| 29 | `[ ]` | Alto | **Fase 2 ·** Integração UX/UI e WCAG 2.2 AAA: 4º estado de poltrona, barra TTL ajustável, polling preservando foco e filtro data/sala | `tokens.css`, `cinema.css`, `home.html`, `movie_detail.html`, `escolha_acento.html`, `payment.html` |
+| 30 | `[ ]` | Médio | **Fase 2 ·** Pirâmide de testes expandida (+27 testes: concorrência, TTL, idempotência, 429, QR, CSP, API, a11y) + `coverage >= 90%` | `home/tests.py`, `CineFds/.coveragerc`, `requirements.txt` |
+| 31 | `[V]` | Baixo | Refinamento do `README.md` (remoção de travessões `—` e limpeza textual) + rascunho local de `README2.md` para histórico da Fase 2 | `README.md`, `README2.md` (local via `.git/info/exclude`) |
 
 ---
 
@@ -55,103 +70,121 @@ Resumo: **19 `[V]` · 0 `[C]` · 0 `[-]` · 0 `[F]` · 0 `[ ]`** · `python mana
 
 Cada item diz o que acontece, onde, o plano, como confiro e o resultado.
 
-### 1. Crash na inicialização sem `TARGET_ENV` definido
-- **O que acontece:** `os.getenv('TARGET_ENV').lower()` quebrava sem `.env`.
-- **Onde:** `CineFds/projeto/settings.py`
-- **Plano:** Default `'dev'`, leitura condicional de `.env`, `STORAGES` compatível com Django 5.0.
-- **Como confiro:** `manage.py check` e `manage.py test`.
-- **Resultado:** Corrigido e conferido: `System check identified no issues (0 silenced)`.
+### 1–19. Fase 1 (Correções críticas, segurança básica, nova UI e limpeza)
+- **Resumo conferido:** Todos os 19 itens iniciais foram corrigidos, testados e publicados na `main` (`7b6e7bf9` e `680ca795`): `settings.py` resiliente, `@staff_required` em todo o ADM, exclusão por `uid`/nome, meia-entrada corrigida, checkout persistido com `Order` + `SeatReservation`, `movie_detail.html`, perfil protegido com `update_session_auth_hash`, IDOR corrigido, design system *Bilheteria e Cartaz Contemporâneo*, seed local e comparador Antes x Depois (GIF + GitHub Pages).
+- **Resultado:** `[V]` conferido.
 
-### 2. Rotas administrativas sem verificação de permissão (`is_staff`) e sem login
-- **O que acontece:** Views administrativas eram acessíveis por anônimos ou clientes comuns.
-- **Onde:** `CineFds/home/views.py`
-- **Plano:** Decorator `@staff_required` aplicado em todas as 10 views de gestão.
-- **Como confiro:** Teste `test_admin_routes_require_staff`.
-- **Resultado:** Corrigido e conferido: anônimos redirecionam para `/login/`, clientes comuns para `/`, apenas staff recebe HTTP 200.
+### 20. Auditoria UX/UI e Acessibilidade WCAG 2.2 AA/AAA
+- **O que acontece:** Auditoria pós-remodelação com `web-design-guidelines` e `accessibility` apontou 17 ajustes (bordas `< 3:1`, skip link, `scroll-margin-top`, `transition: all`, `aria-current`, `role="alert"`, `width`/`height` em imagens).
+- **Onde:** `tokens.css`, `cinema.css`, templates e `AUDITORIA_A11Y_UX.md`
+- **Plano:** Elevar contraste de texto para AAA (`7.28:1` a `16.44:1`) e bordas para `>= 3:1` (`3.07:1`), adicionar skip link, `aria-live`, `role="alert"` e teste de regressão.
+- **Como confiro:** Script de luminância WCAG 2.2 + `test_accessibility_and_ux_guidelines` (`8/8` testes passando).
+- **Resultado:** `[V]` conferido e publicado na `main` (`4b3b3c3b`).
 
-### 3. Exclusão de filme pela lista e por tela dedicada quebrada
-- **O que acontece:** `remover_filme` buscava `id` inexistente e `delete_movie_by_name` sempre retornava sucesso.
-- **Onde:** `CineFds/home/views.py`, `lista_filmes.html`, `remover_filme.html`
-- **Plano:** Excluir por `uid` via POST e validar `deleted_count > 0` na busca por nome.
-- **Como confiro:** Teste `test_remove_movie_by_uid_and_by_name`.
-- **Resultado:** Corrigido e conferido: exclusão por `uid` e por nome funcionam e filmes inexistentes exibem erro.
+### 21. Fase 2 · Modelagem SQL relacional `Room` + `Session` e migrações expand-and-contract
+- **O que acontece:** `Movie` guarda horários fixos em `horario1..4`, sem tabela de salas nem datas/sessões distintas; `SeatReservation` usa constraint única `(movie, showtime, seat_code)` que impede sessões em dias ou salas diferentes.
+- **Onde:** `CineFds/home/models.py`, `home/services/scheduling.py`, `migrations/0019`–`0020`, `seed_cinefds.py`
+- **Plano:** Criar `Room` (`rows`, `cols`, `aisle_after_col`, `room_type`) e `Session` (`movie` com `CASCADE`, `room` com `PROTECT`, `session_date` não-nulo, `start_time`, `price_override`, `UniqueConstraint(room, session_date, start_time)`). Adicionar FK `session` (nullable) em `CartItems`, `Order` e `SeatReservation` com **duas partial unique constraints** (`session__isnull=False` e `session__isnull=True`). Criar migração `0019` (schema) + `0020` (`RunPython` reversível migrando `horario1..4` e fazendo backfill). Sincronizar `horario1..4` com `Session` ignorando `save(update_fields=['rating'])` e manter os 8 testes atuais intactos.
+- **Como confiro:** Migrações rodando do zero e sobre banco existente + 8 testes atuais verdes + novos testes multi-sala/multi-data.
+- **Resultado:** Pendente (planejado).
 
-### 4. Fluxo de meia-entrada trava seleção de assentos e carrinho mapeia filme errado
-- **O que acontece:** `data-quantity="0.5"` virava `0` assentos em `parseInt` e `.btn-primary` trocava o filme.
-- **Onde:** `models.py`, `views.py`, `cart.html`, `escolha_acento.html`
-- **Plano:** Separar `ticket_type` (`inteira`/`meia`) de `quantity` (inteiro) e `showtime` no banco de dados.
-- **Como confiro:** Teste `test_full_checkout_meia_seats_foods_and_double_booking_block`.
-- **Resultado:** Corrigido e conferido: 1 Inteira (R$ 32) + 1 Meia (R$ 16) exige exatamente 2 assentos e soma R$ 48,00.
+### 22. Fase 2 · Reserva temporária de poltronas (`SeatHold` TTL 10 min) e concorrência
+- **O que acontece:** Poltronas só são travadas no pagamento; dois clientes podem disputar a mesma poltrona durante a seleção e bomboniere.
+- **Onde:** `CineFds/home/models.py`, `home/services/reservations.py`, `cleanup_expired_holds.py`, `settings.py`
+- **Plano:** Criar `SeatHold(models.Model)` com `DateTimeField` timezone-aware (não herda `BaseModel`, cujo `created_at` é `DateField`), `UniqueConstraint(session, seat_code)` e `CheckConstraint` de dono. Implementar `lock_session(session_uid)` usando `select_for_update()` no PostgreSQL (trava a linha-pai `Session`, eliminando phantom reads e deadlocks) e `OPTIONS: {'timeout': 20}` no SQLite. Adotar limpeza híbrida: leituras filtram `expires_at__gt=now`, escritas executam lazy cleanup dentro de `transaction.atomic()`, e comando `manage.py cleanup_expired_holds` para manutenção periódica. Regra estrita para PostgreSQL: capturar `IntegrityError` sempre **fora** de `transaction.atomic()`.
+- **Como confiro:** Testes de expiração de hold, conflito entre dois usuários e disputa concorrente com 2 threads (`TransactionTestCase` + `threading.Barrier`).
+- **Resultado:** Pendente (planejado).
 
-### 5. Compra não persiste sessão, assentos ocupados, comidas, pedido nem limpa carrinho
-- **O que acontece:** Checkout vivia em `localStorage`, não bloqueava assentos já vendidos e não fechava carrinho.
-- **Onde:** `models.py`, `migrations/0018_*.py`, `views.py`, `payment.html`, `pag_fim.html`
-- **Plano:** Novos modelos `CartFoodItem`, `Order` e `SeatReservation` com `UniqueConstraint(movie, showtime, seat_code)`, checkout transacional (`transaction.atomic()`) e ingresso digital real.
-- **Como confiro:** Teste `test_full_checkout_meia_seats_foods_and_double_booking_block`.
-- **Resultado:** Corrigido e conferido: pedido salvo, carrinho marcado como pago, dupla reserva do mesmo assento (`E6`) bloqueada e código `FDS-XXXXXX` exibido no ingresso.
+### 23. Fase 2 · Checkout idempotente (`Order.idempotency_key`)
+- **O que acontece:** Duplo clique ou F5 no `POST /pagamento/` após o carrinho virar `is_paid=True` pode gerar falso erro de "carrinho vazio" ou tentativa duplicada.
+- **Onde:** `CineFds/home/models.py`, `home/views.py`, `payment.html`, `home/services/reservations.py`
+- **Plano:** Adicionar `idempotency_key = CharField(max_length=64, unique=True, null=True, blank=True)` em `Order`, rotacionar ao mexer no carrinho/assentos e checar `Order.objects.filter(idempotency_key=..., user=request.user)` no **topo** do `POST /pagamento/`, antes de `_get_open_cart()`. Em `IntegrityError` concorrente fora do `atomic()`, reconsultar o pedido da mesma chave e redirecionar para o ingresso emitido.
+- **Como confiro:** Teste enviando o mesmo `POST /pagamento/` duas vezes garantindo apenas 1 `Order`, 1 conjunto de `SeatReservation` e redirecionamento limpo.
+- **Resultado:** Pendente (planejado).
 
-### 6. Rotas/views quebradas e templates ausentes
-- **O que acontece:** `movie_detail` e `payment_success` quebravam; `/admin/` estava duplicado.
-- **Onde:** `home/views.py`, `home/urls.py`, `movie_detail.html`
-- **Plano:** Registrar `filme/<uuid:movie_uid>/`, criar `movie_detail.html`, redirecionar `payment_success` para `pag_fim` e remover `/admin/` duplicado.
-- **Como confiro:** Teste `test_public_pages_render` + verificação visual de `detail_desktop.png`.
-- **Resultado:** Corrigido e conferido.
+### 24. Fase 2 · API REST `/api/v1/` em Django puro + OpenAPI 3.1 (`/api/docs/`)
+- **O que acontece:** O projeto ainda não expõe uma API REST documentada nem consulta viva de disponibilidade de assentos.
+- **Onde:** `CineFds/home/api/` (`urls.py`, `views.py`, `serializers.py`, `errors.py`, `pagination.py`, `openapi.py`), `api_docs.html`, `home/urls.py`
+- **Plano:** Implementar em Django puro (sem adicionar ~10 pacotes do DRF para 5 recursos): `GET /api/v1/filmes/` (filtros `q`, `categoria`, `data`, `ordering` por whitelist, paginação 1–50), `GET /api/v1/sessoes/<uid>/assentos/` (`server_time`, `hold_ttl_seconds`, `summary`, `seats` com `available|occupied|held`), `POST`/`DELETE /api/v1/sessoes/<uid>/holds/`, `GET /api/v1/reservas/` (escopado em `request.user`), `GET /api/v1/openapi.json` (OpenAPI 3.1.0) e `GET /api/docs/`. Usar `@api_login_required` retornando JSON `401` (nunca `302`) e erros padronizados `{"error": {"code", "message", "status", "details"}}`.
+- **Como confiro:** Testes de contrato de todos os endpoints, paginação, `400`/`401`/`404`/`409` e validação estrutural do schema OpenAPI.
+- **Resultado:** Pendente (planejado).
 
-### 7. Perfil de usuário com falhas de auth, sessão e upload falso
-- **O que acontece:** `/usuario/` sem `@login_required`, deslogava ao trocar senha, erro 500 em username duplicado e input de foto desconectado.
-- **Onde:** `views.py`, `forms.py`, `usuario.html`
-- **Plano:** `ProfileForm`, `@login_required`, `update_session_auth_hash` e seção "Meus ingressos".
-- **Como confiro:** Teste `test_profile_requires_login_and_keeps_session_on_password_change`.
-- **Resultado:** Corrigido e conferido.
+### 25. Fase 2 · CSP rígida (`script-src 'self'`) e extração de scripts/handlers inline
+- **O que acontece:** Varredura dos 21 templates identificou **3 `<script>` inline** (`movie_detail.html`, `escolha_acento.html`, `payment.html`) e **16 handlers `on*=`**, bloqueando CSP sem `'unsafe-inline'`; faltam `Permissions-Policy` e endurecimento explícito de cookies.
+- **Onde:** `CineFds/home/static/js/` (`app.js`, `movie-detail.js`, `seat-map.js`, `ttl-timer.js`, `payment.js`, `login-ratelimit.js`, `portaria.js`), `home/middleware.py`, `projeto/settings.py`, templates
+- **Plano:** Extrair todo JS para módulos `defer` usando `json_script`, criar `SecurityHeadersMiddleware` com `script-src 'self'`, `object-src 'none'`, `frame-ancestors 'none'`, `Permissions-Policy` e exceção controlada apenas para `/admin/` e o CDN de `/api/docs/`; configurar `SESSION_COOKIE_HTTPONLY`, `SameSite='Lax'` e `Secure`/`HSTS` em produção.
+- **Como confiro:** Teste validando headers de segurança nas rotas + varredura estática garantindo 0 `<script>` inline executáveis e 0 `on*=` em `home/templates/*.html`.
+- **Resultado:** Pendente (planejado).
 
-### 8. IDOR no carrinho, crash em carrinho vazio e contador quebrado
-- **O que acontece:** Usuário podia remover item de outro; carrinho vazio dava erro; contador no header não existia.
-- **Onde:** `views.py`, `context_processors.py`, `cart.html`, `base.html`
-- **Plano:** Filtrar `cart__user=request.user`, estado vazio em `cart.html` e context processor `cinefds_context`.
-- **Como confiro:** Teste `test_cart_empty_state_and_idor_protection`.
-- **Resultado:** Corrigido e conferido (IDOR retorna 404; carrinho vazio retorna 200 com estado vazio).
+### 26. Fase 2 · Rate limiting com HTTP 429 e `Retry-After`
+- **O que acontece:** `/login/`, `/register/` e endpoints de escrita da API não possuem proteção contra força bruta.
+- **Onde:** `CineFds/home/ratelimit.py`, `projeto/settings.py`, `home/views.py`, `login.html`, `register.html`
+- **Plano:** Rate limiter por bucket no cache do Django (`LocMemCache` dev/testes, `REDIS_URL` opcional em prod): 5 falhas/5 min por IP+username (resetado no sucesso) e 20/5 min por IP no login, 5/15 min no cadastro, 30/min por usuário na API. Retornar HTTP `429` + `Retry-After` + alerta `role="alert"` preservando `username_value` (WCAG 3.3.7). Isolar testes com `cache.clear()`.
+- **Como confiro:** Testes de 429 em login (IP+user e spraying), cadastro e API + verificação de `Retry-After`.
+- **Resultado:** Pendente (planejado).
 
-### 9. Preço pt-BR no JS e pasta de imagens de comidas fora de `MEDIA_ROOT`
-- **O que acontece:** Vírgula decimal truncava centavos no JS e fotos ficavam fora de `media/comidas/`.
-- **Onde:** `escolha_acento.html`, `models.py`, `seed_cinefds.py`
-- **Plano:** Usar `unlocalize` nos atributos de dados, cálculo definitivo no servidor e preparo automático de mídia no `seed_cinefds`.
-- **Como confiro:** Teste somando `R$ 48,00 + R$ 19,90 = R$ 67,90` com precisão exata de centavos.
-- **Resultado:** Corrigido e conferido.
+### 27. Fase 2 · Ingresso com QR Code assinado (`segno`) e Portaria anti-replay
+- **O que acontece:** `pag_fim.html` exibe um código de barras SVG decorativo sem verificação criptográfica nem fluxo de portaria.
+- **Onde:** `CineFds/home/tickets.py`, `home/models.py`, `pag_fim.html`, `validar_ingresso.html`, `base_admin.html`, `requirements.txt`
+- **Plano:** Adicionar `segno==1.6.1` (Python puro, gera `<svg>` offline compatível com CSP). Assinar `f'{order.code}.{order.uid.hex[:12]}'` com `TimestampSigner(salt='cinefds.ticket.v1', sep='.')`. Adicionar `checked_in_at` e `checked_in_by` em `Order`. Exibir QR com quiet zone branca `12px` (`21:1` em tela e `@media print`). Criar rotas `@staff_required` `/validar-ingresso/` e `/validar-ingresso/<token>/` (GET somente leitura; POST com update atômico condicional retornando `200` válido, `409` replay, `400` adulterado).
+- **Como confiro:** Testes unitários de assinatura/QR + testes de integração cobrindo GET sem mutação, check-in válido, bloqueio de replay e token adulterado.
+- **Resultado:** Pendente (planejado).
 
-### 10. Higiene do repositório e segurança básica
-- **O que acontece:** `node_modules` e `.env` versionados, SweetAlert interpolando JS sem `escapejs`, `updated_at` usando `auto_now_add`.
-- **Onde:** `.gitignore`, `.env.example`, `base.html`, `views.py`, `models.py`
-- **Plano:** Destrackear `node_modules`/`.env`, criar `.env.example`, mensagens HTML auto-escaped, `validate_password` no registro e `auto_now=True`.
-- **Como confiro:** `git status`, `git ls-files` e suíte de testes.
-- **Resultado:** Corrigido e conferido.
+### 28. Fase 2 · `AuditLog` administrativo imutável e visualização somente leitura
+- **O que acontece:** Alterações administrativas de filmes, preços, sessões, bomboniere e validações de portaria não possuem histórico auditável.
+- **Onde:** `CineFds/home/models.py`, `home/audit.py`, `home/views.py`, `auditoria_adm.html`, `base_admin.html`, `home/admin.py`
+- **Plano:** Criar `AuditLog(models.Model)` com `DateTimeField`, `actor`, `actor_username`, `action`, `entity_type`, `entity_id`, `entity_label`, `changes` (`JSONField` sem dados sensíveis) e `ip_address`. Instrumentar todos os CRUDs ADM (com diff real em edições) e portaria. Criar tela paginada somente leitura `/pagina_adm/auditoria/` e `AuditLogAdmin` read-only.
+- **Como confiro:** Testes verificando geração de logs com diff em cada CRUD e bloqueio de acesso/escrita por não-staff.
+- **Resultado:** Pendente (planejado).
 
-### 11. HTML inválido, Bootstrap duplicado, `setTimeout` infinito e bugs visuais menores
-- **O que acontece:** HTML duplicado em `escolha_acento.html`, `flashTextColor()` infinito, `--:--` na busca e `"None"` nos horários.
-- **Onde:** Todos os templates em `CineFds/home/templates/`
-- **Plano:** Templates semânticos unificados em `base.html` e `base_admin.html`.
-- **Como confiro:** Teste `test_public_pages_render` (confere ausência de `None` e `--:--`) e renderização real no navegador.
-- **Resultado:** Corrigido e conferido.
+### 29. Fase 2 · Integração UX/UI e WCAG 2.2 AAA (4º estado, TTL, polling e filtro data/sala)
+- **O que acontece:** Novas dinâmicas (lock TTL, atualização ao vivo, filtro por data/sala, portaria e 429) precisam respeitar integralmente a identidade visual atual e WCAG 2.2 AA/AAA.
+- **Onde:** `tokens.css`, `cinema.css`, `home.html`, `movie_detail.html`, `escolha_acento.html`, `payment.html`, `pag_fim.html`, `login.html`, `base_admin.html`
+- **Plano:**
+  - **4º estado de poltrona (`Em reserva`):** `--seat-locked-bg: #241f16`, `--seat-locked-border: #b88b38` (`5.61:1` AA, borda `1.5px dashed`), padrão pontilhado, `--seat-locked-ink: #e5c88b` (`10.11:1` AAA) + ajuste da borda de `.is-occupied` para `#8a5d58` (`3.13:1` AA) + `@media (forced-colors: active)`.
+  - **Barra TTL (WCAG 2.2.1):** em fluxo normal abaixo de `.checkout-steps` (não `sticky/fixed`), `<time class="tabular">` sincronizado ao servidor + botão `"Renovar reserva"`. Anúncios em `aria-live` apenas em marcos (`lock criado`, `2 min`, `30s`, `renovado`, `expirado`, nunca a cada segundo).
+  - **Polling ao vivo sem roubar foco:** atualizar botões existentes in-place via `Map` + `requestAnimationFrame`; se `document.activeElement` virar indisponível, mover foco para a poltrona livre mais próxima na mesma fileira antes de `disabled = true`.
+  - **Seletor data/sala:** `<nav class="filter-bar">` com `.filter-chip` e URL `?data=YYYY-MM-DD`; em `movie_detail.html`, `<fieldset><legend>` agrupando `.radio-pills` por sala mantendo pôsteres `2:3`.
+  - **Portaria e 429:** estados diferenciados por ícone + texto + borda + cor AAA (`9.80:1` a `11.92:1`), `Intl.NumberFormat`/`Intl.DateTimeFormat`, reticências `…` e zero `transition: all`.
+- **Como confiro:** Script WCAG 2.2 (0 falhas), `test_accessibility_and_ux_guidelines` ampliado e inspeção visual em Edge headless.
+- **Resultado:** Pendente (planejado).
 
-### 12. Ambiente local, dados de demonstração e suíte de testes
-- **O que acontece:** Python ausente no ambiente, `tests.py` vazio, CI dependente de Cypress frágil.
-- **Onde:** `home/tests.py`, `seed_cinefds.py`, `.github/workflows/main_cinefds.yml`
-- **Plano:** Instalar Python 3.11.9, configurar `.venv`, criar `seed_cinefds`, 7 testes Django e atualizar workflow CI.
-- **Como confiro:** `manage.py test home -v 2` rodando 7/7 OK.
-- **Resultado:** Corrigido e conferido (7 testes passaram em ~11s).
+### 30. Fase 2 · Pirâmide de testes expandida e cobertura `>= 90%`
+- **O que acontece:** Suíte atual cobre 8 cenários da Fase 1; a Fase 2 precisa provar concorrência, segurança, contratos da API e cobertura real.
+- **Onde:** `CineFds/home/tests.py`, `CineFds/.coveragerc`, `requirements.txt`
+- **Plano:** Adicionar 27 novos testes (total 35) cobrindo `#21` a `#29` e configurar `coverage==7.6.1` com `branch = True` e `--fail-under=90` sobre `home/`.
+- **Como confiro:** `coverage run manage.py test home` + `coverage report -m --fail-under=90`.
+- **Resultado:** Pendente (planejado).
 
-### 13–18. Remodelação completa da UI (Design System, Home/Detalhes, Assentos, Checkout/Ingresso, Conta e Painel ADM)
-- **O que acontece:** Visual antigo com azul saturado, bordas `32px`, banners `placehold.co`, CSS inline duplicado em cada página e falta de fluxo coeso.
-- **Onde:** `static/css/tokens.css`, `static/css/cinema.css`, `base.html`, `base_admin.html` e todos os 17 templates.
-- **Plano:** Identidade **Bilheteria & Cartaz Contemporâneo** (`#121110`, `#1C1A18`, `#F3EFE6`, `#D9A13B`, `Barlow Condensed` + `IBM Plex Sans`), aplicando diretrizes anti-IA de `frontend-design` e `impeccable` (sem gradientes roxo/ciano, sem glassmorphism, sem eyebrows, sem emojis como ícones, superfícies de navegador estilizadas, `@media print` no ingresso).
-- **Como confiro:** Captura visual real via Edge headless (`home_desktop_v2.png`, `detail_desktop.png`, `home_mobile_v3.png`) + correção de 3 pôsteres divergentes encontrados na primeira revisão visual.
-- **Resultado:** Corrigido e conferido visualmente e funcionalmente.
+### 31. Refinamento do `README.md` (sem travessões) e rascunho local de `README2.md`
+- **O que acontece:** `README.md` continha vários travessões `—` (traço recorrente de texto gerado por IA) e precisava de texto mais limpo e natural; faltava também rascunhar `README2.md` local para registrar a evolução futura da Fase 2 mantendo o histórico da Fase 1 e de 2024.
+- **Onde:** `README.md`, `README2.md` (oculto do Git via `.git/info/exclude`)
+- **Plano:** Reescrever `README.md` sem nenhum `—` e com texto mais enxuto; criar `README2.md` localmente com a estrutura planejada da Fase 2 + históricos colapsáveis da Fase 1 e de 2024.
+- **Como confiro:** Verificação automatizada garantindo 0 ocorrências de `—` em `README.md` e `README2.md`, e `git status` não listando `README2.md`.
+- **Resultado:** `[V]` conferido.
 
-### 19. Atualização do `README.md` e limpeza final
-- **O que acontece:** `README.md` antigo focava entregas acadêmicas e arquivos legados poluíam o repositório.
-- **Onde:** `README.md`, `CineFds/`
-- **Plano:** Reescrever `README.md` com guia claro de setup, `seed_cinefds` e testes; remover `home.css`, `home.js`, `comidas/` duplicados e Cypress obsoleto.
-- **Como confiro:** Revisão de `git status` e arquivos finais do repositório.
-- **Resultado:** Corrigido e conferido.
+---
+
+## Arquitetura e Ordem de Execução da Fase 2 (Resumo Consolidado)
+
+```mermaid
+flowchart LR
+    UI["Templates + static/js/*.js (CSP script-src 'self')"] -->|"GET/POST + X-CSRFToken"| API["API REST /api/v1/ (Django puro + OpenAPI 3.1)"]
+    UI -->|"Views HTML + @staff_required"| Views["home/views.py"]
+    API -->|"Rate Limit (HTTP 429)"| Services["home/services/ (scheduling + reservations)"]
+    Views -->|"Rate Limit (HTTP 429)"| Services
+    Services -->|"transaction.atomic + lock_session"| DB["SQLite (dev) / PostgreSQL (prod): Room, Session, SeatHold, Order, SeatReservation"]
+    Views -->|"HMAC TimestampSigner + segno SVG"| Ticket["Ingresso QR + Portaria /validar-ingresso/"]
+    Views -->|"Diff JSON + IP"| Audit["AuditLog (somente leitura no ADM)"]
+```
+
+| Etapa | Itens | Entregável validado |
+| :---: | :--- | :--- |
+| **1** | `#25` | Extrair 3 `<script>` + 16 `on*=` para `static/js/*.js` + `SecurityHeadersMiddleware` + cookies (8/8 testes verdes + teste estático zero-inline). |
+| **2** | `#21`, `#22`, `#23` | `Room`, `Session`, `SeatHold`, `idempotency_key`, migrações `0019`/`0020`, `home/services/` e `seed_cinefds` (testes de concorrência/TTL/idempotência verdes). |
+| **3** | `#24` | Pacote `home/api/` (`/api/v1/...`) + OpenAPI 3.1 + `/api/docs/` (testes de contrato API verdes). |
+| **4** | `#26`, `#27`, `#28` | Rate limiting 429, QR Code assinado (`segno`) + Portaria `/validar-ingresso/`, `AuditLog` + `/pagina_adm/auditoria/`. |
+| **5** | `#29`, `#30` | Integração UI final (4º estado poltrona, barra TTL, polling preservando foco, filtro data/sala), 35 testes verdes, `coverage >= 90%`, conferência visual em Edge headless e atualização de `AUDITORIA.md` + promoção de `README2.md`. |
 
 ---
 
@@ -161,9 +194,8 @@ Em ordem de acontecimento.
 
 | Quando | Item | O que aconteceu |
 | :--- | :--- | :--- |
-| 09/12 | Geral | Repositório novo `ChrisDevDesign/CineFDS` criado no GitHub e configurado como `origin`; Python 3.11.9 instalado via `winget` e `.venv` configurado com todas as dependências. |
-| 09/12 | #1–#10 | Backend refatorado (`settings.py`, `models.py`, `forms.py`, `views.py`, `urls.py`, `context_processors.py`, migração `0018`), `node_modules` e `.env` removidos do Git, e `seed_cinefds` criado. |
-| 09/12 | #11–#18 | Design System modular (`tokens.css`, `cinema.css`) e todos os templates públicos e administrativos reescritos seguindo `frontend-design` e `impeccable`. |
-| 09/12 | #12 | Suíte de 7 testes automatizados Django criada e executada: 7/7 passaram sem erros. |
-| 09/12 | #14 | Revisão visual em Edge headless identificou 3 URLs de pôster incorretas no seed e ajuste mobile; corrigidos e revalidados em nova captura (`home_desktop_v2.png`). |
-| 09/12 | #19 | Assets legados e Cypress obsoleto removidos; `README.md` e CI GitHub Actions atualizados; commit local criado. Push para `ChrisDevDesign/CineFDS` rejeitado pelo GitHub porque o token atual do `gh` não possui escopo `workflow` (necessário para enviar `.github/workflows/main_cinefds.yml`). |
+| 09/12 | Geral | Repositório novo `ChrisDevDesign/CineFDS` criado no GitHub, Python 3.11.9 instalado e `.venv` configurado. |
+| 09/12 | #1–#19 | Fase 1 concluída e publicada na `main` (`7b6e7bf9` e `680ca795`) com remodelação visual, segurança básica, testes e comparador Antes x Depois (GIF + GitHub Pages). |
+| 09/12 | #20 | Auditoria WCAG 2.2 AA/AAA + `web-design-guidelines` executada, validada (`8/8` testes) e mesclada na `main` (`4b3b3c3b`, relatório em `AUDITORIA_A11Y_UX.md`). |
+| 09/12 | #21–#30 | Planejamento técnico ponta a ponta da Fase 2 elaborado por 3 agentes especializados e consolidado diretamente neste documento (`auditoria_e_plano_cinefds.md` e `AUDITORIA.md`), sem alterar código em `CineFds/`. |
+| 09/12 | #31 | Ambiente migrado para o clone do GitHub Desktop (`C:\Users\julia\Documents\GitHub\CineFDS`), `README.md` refinado sem travessões (`—`) e `README2.md` rascunhado localmente fora do Git (`.git/info/exclude`). |

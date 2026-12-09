@@ -2,61 +2,63 @@
 
 <div align="center">
 
-![GitHub repo size](https://img.shields.io/github/repo-size/ChrisDevDesign/CineFDS?style=for-the-badge&color=D9A13B)
-![GitHub language count](https://img.shields.io/github/languages/count/ChrisDevDesign/CineFDS?style=for-the-badge&color=1C1A18)
+![Tamanho do repositório](https://img.shields.io/github/repo-size/ChrisDevDesign/CineFDS?style=for-the-badge&color=D9A13B)
+![Linguagens](https://img.shields.io/github/languages/count/ChrisDevDesign/CineFDS?style=for-the-badge&color=1C1A18)
 ![Django](https://img.shields.io/badge/Django-5.0-092E20?style=for-the-badge&logo=django&logoColor=white)
 ![Python](https://img.shields.io/badge/Python-3.11+-3776AB?style=for-the-badge&logo=python&logoColor=white)
 
 <br>
 
-<a href="https://chrisdevdesign.github.io/CineFDS/" title="Abrir comparador interativo de arrastar (Antes × Depois)">
-  <img src="Imagens/antes-e-depois.gif" width="880" alt="Comparação animada Antes (2024) e Depois (Remodelação) do CineFDS">
+<a href="https://chrisdevdesign.github.io/CineFDS/" title="Abrir comparador interativo Antes e Depois">
+  <img src="Imagens/antes-e-depois.gif" width="880" alt="Comparação animada entre a versão de 2024 e a versão remodelada do CineFDS">
 </a>
 
 <sub>
-  <strong>Comparação interativa:</strong> <a href="https://chrisdevdesign.github.io/CineFDS/">clique aqui para arrastar manualmente o slider Antes × Depois no navegador</a>
+  <strong>Comparador interativo:</strong> <a href="https://chrisdevdesign.github.io/CineFDS/">arraste manualmente a divisória entre 2024 e a versão atual</a>
 </sub>
 
 <br><br>
 
-**De um projeto acadêmico feito 100% na mão para uma bilheteria moderna, funcional e acessível.**
+**Sistema web de bilheteria e gestão de cinema em Django, revisitado alguns anos depois da versão acadêmica original.**
 
 </div>
 
 ---
 
-## Sobre esta remodelação
+## Sobre a remodelação
 
-O **CineFDS** nasceu originalmente em 2024 como um projeto de faculdade em Django, construído manualmente linha por linha no início da minha trajetória como desenvolvedor. Alguns anos depois, revisitei o código com um objetivo claro: **mostrar na prática a evolução técnica, visual e de produto ao longo do tempo — sem jogar a base original fora.**
+O **CineFDS** começou em 2024 como um trabalho de faculdade na CESAR School, escrito manualmente em Django no início da minha formação. Alguns anos depois, voltei ao repositório original com uma ideia simples: usar o mesmo projeto para registrar minha evolução em design de interface, acessibilidade e engenharia de software.
 
-Esta versão prova que **modelos antigos e stacks clássicas** (Django server-side, templates HTML e banco relacional) não precisam ser reescritos do zero em frameworks complexos para entregar uma experiência atual. Com arquitetura bem pensada, design system sólido e atenção real à acessibilidade, uma base legada pode se transformar em uma interface contemporânea, fluida e confiável.
+Em vez de descartar a stack antiga, mantive a base em Django, templates server-side e banco relacional para mostrar que arquiteturas clássicas continuam capazes de entregar interfaces rápidas, legíveis e bem estruturadas.
 
 ---
 
-## Avanço visual
+## Evolução visual
 
-A interface antiga — com fundos azul-escuro saturados, bordas exageradas (`32px`), banners genéricos de placeholder e estilos inline duplicados em cada página — deu lugar à identidade **Bilheteria & Cartaz Contemporâneo**: sala escura quente (`#121110` / `#1C1A18`), contraste alto para leitura confortável (`#F3EFE6`), acento âmbar de letreiro (`#D9A13B`), tipografia editorial (`Barlow Condensed` + `IBM Plex Sans`) e pôsteres em proporção real de cinema (`2:3`).
+A primeira versão tinha fundo azul saturado, cantos arredondados em excesso (`32px`), banners de placeholder e CSS duplicado dentro de cada template.
 
-### Programação e Hero em destaque
+Na remodelação, o site ganhou uma direção própria de bilheteria de cinema: superfícies em carvão quente (`#121110` e `#1C1A18`), contraste alto para leitura (`#F3EFE6`), acento âmbar inspirado em letreiros (`#D9A13B`), tipografia `Barlow Condensed` combinada com `IBM Plex Sans` e pôsteres na proporção real `2:3`.
+
+### Programação e destaque principal
 ![Nova página inicial do CineFDS](Imagens/remodelacao-home.png)
 
-### Página de detalhes, sessões e escolha de ingressos
+### Detalhes do filme, sessões e reserva de ingressos
 ![Página de detalhes e reserva de ingressos do CineFDS](Imagens/remodelacao-detalhes.png)
 
 ---
 
-## Evolução: antes vs. agora
+## O que mudou (2024 vs. atual)
 
-| Aspecto | Versão original (2024) | Versão remodelada |
+| Área | Versão original (2024) | Versão atual |
 | :--- | :--- | :--- |
-| **Interface & Design System** | CSS inline repetido por página, Bootstrap carregado 2x, banners `placehold.co` | Tokens centralizados (`tokens.css` e `cinema.css`), pôsteres `2:3`, filtros por gênero e painel ADM unificado |
-| **Acessibilidade & UX** | HTML duplicado, `<button>` dentro de `<a>`, `SweetAlert2` bloqueando o fluxo, foco padrão sem contraste | HTML semântico, foco de teclado visível (`:focus-visible`), contraste pensado para leitura confortável, `aria-live` em avisos, suporte a `prefers-reduced-motion` e ingresso pronto para impressão (`@media print`) |
-| **Fluxo de compra & Sala** | Estado frágil em `localStorage`, meia-entrada zerava assentos (`parseInt("0.5") === 0`), assentos estáticos | Persistência real no banco (`Order`, `CartFoodItem`, `SeatReservation`), bloqueio de dupla reserva por sessão/poltrona e cálculo exato de Inteira + Meia + Bomboniere |
-| **Ingresso final** | Download de uma imagem estática fixa (`ticket.png`) | Ingresso digital dinâmico com código único (`FDS-XXXXXX`), filme, horário, poltronas, combos e opção de imprimir / salvar PDF |
-| **Segurança & Higiene** | Rotas ADM abertas, IDOR no carrinho, `node_modules` e `.env` versionados | `@staff_required` em todo o ADM, isolamento por usuário no carrinho, validação de pagamento/perfil e repositório limpo |
-| **Qualidade & Testes** | `tests.py` vazio e dependências frágeis | Suíte Django automatizada (`7/7` testes passando) e comando `manage.py seed_cinefds` |
+| **Interface e CSS** | Estilos inline repetidos em cada arquivo, Bootstrap carregado duas vezes e banners `placehold.co` | Design system em `tokens.css` e `cinema.css`, grade de pôsteres `2:3`, filtros por gênero e painel ADM unificado |
+| **Acessibilidade (WCAG 2.2)** | HTML duplicado, `<button>` dentro de `<a>`, `SweetAlert2` travando o fluxo e foco sem destaque | Contraste AAA no texto (`7.28:1` a `16.44:1`), bordas ≥ `3:1`, skip link, navegação por teclado, `aria-live`, `prefers-reduced-motion` e impressão limpa |
+| **Fluxo de compra e sala** | Estado preso em `localStorage`, meia-entrada zerava assentos (`parseInt("0.5") === 0`) e mapa estático | Persistência real no banco (`Order`, `CartFoodItem`, `SeatReservation`), bloqueio de assento já vendido e cálculo correto de Inteira, Meia e Bomboniere |
+| **Ingresso digital** | Download de uma imagem fixa (`ticket.png`) igual para todas as compras | Comprovante dinâmico com código único (`FDS-XXXXXX`), filme, horário, poltronas, combos e suporte a imprimir ou salvar em PDF |
+| **Segurança e repositório** | Rotas ADM sem checagem de permissão, IDOR no carrinho, `node_modules` e `.env` versionados | `@staff_required` em todo o ADM, isolamento por usuário no carrinho, validação no servidor e repositório limpo |
+| **Testes e dados locais** | `tests.py` vazio e setup manual | Suíte automatizada em Django (`8/8` testes passando) e comando `manage.py seed_cinefds` |
 
-O registro detalhado de todos os 19 itens auditados e corrigidos está documentado em [AUDITORIA.md](AUDITORIA.md).
+Os relatórios completos estão documentados em [AUDITORIA.md](AUDITORIA.md) e [AUDITORIA_A11Y_UX.md](AUDITORIA_A11Y_UX.md).
 
 ---
 
@@ -65,7 +67,7 @@ O registro detalhado de todos os 19 itens auditados e corrigidos está documenta
 ### Pré-requisitos
 - Python 3.11+
 
-### Passo a passo
+### Instalação e execução
 
 ```bash
 git clone https://github.com/ChrisDevDesign/CineFDS.git
@@ -77,7 +79,7 @@ Ative o ambiente virtual:
 - **Windows (PowerShell):** `.\.venv\Scripts\Activate.ps1`
 - **Linux / macOS:** `source .venv/bin/activate`
 
-Instale as dependências, aplique as migrações, popule os dados de demonstração e inicie o servidor:
+Instale as dependências, rode as migrações, popule o banco de demonstração e suba o servidor:
 
 ```bash
 pip install -r requirements.txt
@@ -88,11 +90,11 @@ python manage.py runserver
 
 Acesse `http://127.0.0.1:8000/`.
 
-**Contas de demonstração criadas pelo `seed_cinefds`:**
-- **Administrador (`/pagina_adm/`):** usuário `adm123` · senha `admin123`
-- **Cliente (`/usuario/`):** usuário `cliente` · senha `cinema123`
+**Contas criadas pelo `seed_cinefds`:**
+- **Administrador (`/pagina_adm/`):** usuário `adm123`, senha `admin123`
+- **Cliente (`/usuario/`):** usuário `cliente`, senha `cinema123`
 
-### Rodar os testes automatizados
+### Testes automatizados
 
 ```bash
 python manage.py test home -v 2
@@ -102,14 +104,14 @@ python manage.py test home -v 2
 
 ## Histórico do projeto original (2024)
 
-Mantido abaixo como registro da origem do projeto ([`julsales/CineFDS`](https://github.com/julsales/CineFDS)) e ponto de comparação da evolução:
+Registro preservado da origem acadêmica do projeto ([`julsales/CineFDS`](https://github.com/julsales/CineFDS)):
 
 <details>
   <summary>1ª Entrega (original)</summary>
 
   - [Página no Jira](https://juliasales.atlassian.net/jira/software/projects/PCF/boards/2)
   - [Protótipo Lo-Fi](https://www.figma.com/file/Ms5aUXSnImGqW7S97h7m92/Wireframe-Template-(Community)?type=design&node-id=0%3A1&mode=design&t=v2NZ8sR463NZwdIk-1)
-  - [Screencast](https://www.youtube.com/watch?v=KBGdFhLl5QU) *(Abrir com e-mail institucional)*
+  - [Screencast](https://www.youtube.com/watch?v=KBGdFhLl5QU) *(abrir com e-mail institucional)*
   - **Backlog:**  
     ![Backlog](Imagens/Backlog.jpg)
   - **Quadro:**  
@@ -119,9 +121,9 @@ Mantido abaixo como registro da origem do projeto ([`julsales/CineFDS`](https://
 <details>
   <summary>2ª Entrega (original)</summary>
 
-  - **Instruções de Uso originais:**
+  - **Instruções originais:**
     - Instale os pacotes do `requirements.txt`
-    - Execute: `python manage.py runserver`
+    - Execute `python manage.py runserver`
     - Acesse `/admin/` para gerenciar o sistema
     - Crie um superusuário para realizar modificações
   - [Diagrama de Atividades](https://lucid.app/lucidchart/bb251b89-9408-4094-92cf-37d2f4fcab6e/edit?viewport_loc=-10415%2C-6050%2C12296%2C4880%2C0_0&invitationId=inv_963f026a-c0bd-4bdf-bbd2-693fe5ce399d)
