@@ -2,7 +2,7 @@ from django import forms
 from django.contrib.auth.models import User
 from django.contrib.auth.password_validation import validate_password
 
-from .models import Comida, Movie, MovieCategory, Rating, Room, Session
+from .models import Comida, Coupon, Movie, MovieCategory, Rating, Room, Session
 
 
 class MovieForm(forms.ModelForm):
@@ -120,6 +120,37 @@ class SessionForm(forms.ModelForm):
             ),
         }
 
+    def clean(self):
+        cleaned = super().clean()
+        room = cleaned.get('room')
+        movie = cleaned.get('movie')
+        session_date = cleaned.get('session_date')
+        start_time = cleaned.get('start_time')
+        if not (room and movie and session_date and start_time):
+            return cleaned
+
+        # M2: Impede sessões sobrepostas na mesma sala (duração + 15 min de limpeza)
+        start_min = start_time.hour * 60 + start_time.minute
+        duration = (movie.duration_minutes or 120) + 15
+        end_min = start_min + duration
+
+        same_day = (
+            Session.objects.select_related('movie')
+            .filter(room=room, session_date=session_date, is_active=True)
+        )
+        if self.instance and self.instance.pk:
+            same_day = same_day.exclude(pk=self.instance.pk)
+
+        for other in same_day:
+            o_start = other.start_time.hour * 60 + other.start_time.minute
+            o_end = o_start + (other.movie.duration_minutes or 120) + 15
+            if start_min < o_end and o_start < end_min:
+                raise forms.ValidationError(
+                    f'Conflito na {room.name}: "{other.movie.movie_name}" já ocupa o horário '
+                    f'das {other.time_label} (considere a duração e 15 min de intervalo).'
+                )
+        return cleaned
+
 
 class CategoryForm(forms.ModelForm):
     class Meta:
@@ -148,18 +179,28 @@ class RatingForm(forms.ModelForm):
 class ComidaForm(forms.ModelForm):
     class Meta:
         model = Comida
-        fields = ['nome', 'preco', 'imagem']
+        fields = ['nome', 'categoria', 'preco', 'descricao', 'destaque', 'imagem']
         labels = {
             'nome': 'Nome do item ou combo',
+            'categoria': 'Categoria',
             'preco': 'Preço (R$)',
+            'descricao': 'Descrição curta',
+            'destaque': 'Selo de destaque (opcional)',
             'imagem': 'Foto do produto',
         }
         widgets = {
             'nome': forms.TextInput(
                 attrs={'class': 'field-input', 'placeholder': 'Ex.: Combo Pipoca G + Refri'}
             ),
+            'categoria': forms.Select(attrs={'class': 'field-input'}),
             'preco': forms.NumberInput(
                 attrs={'class': 'field-input', 'step': '0.01', 'min': '0.01', 'placeholder': '29.90'}
+            ),
+            'descricao': forms.TextInput(
+                attrs={'class': 'field-input', 'placeholder': 'Ex.: Balde grande na manteiga + refrigerante 700ml'}
+            ),
+            'destaque': forms.TextInput(
+                attrs={'class': 'field-input', 'placeholder': 'Ex.: Mais pedido'}
             ),
             'imagem': forms.ClearableFileInput(attrs={'class': 'field-input'}),
         }

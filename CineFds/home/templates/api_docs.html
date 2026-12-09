@@ -4,7 +4,7 @@
 {% block title %}Documentação API v1 — CineFDS{% endblock %}
 
 {% block extra_head %}
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/swagger-ui-dist@5/swagger-ui.css">
+  <link rel="stylesheet" href="{% static 'vendor/swagger-ui/swagger-ui.css' %}">
 {% endblock %}
 
 {% block start %}
@@ -26,6 +26,6 @@
 {% endblock %}
 
 {% block extra_scripts %}
-  <script src="https://cdn.jsdelivr.net/npm/swagger-ui-dist@5/swagger-ui-bundle.js" defer></script>
+  <script src="{% static 'vendor/swagger-ui/swagger-ui-bundle.js' %}" defer></script>
   <script src="{% static 'js/api-docs.js' %}" defer></script>
 {% endblock %}

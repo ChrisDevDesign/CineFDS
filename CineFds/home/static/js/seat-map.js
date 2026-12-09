@@ -184,16 +184,29 @@
     grandTotalEl.textContent = brl.format(ticketsSubtotal + foodTotal);
   }
 
+  let holdSeq = 0;
+  let holdController = null;
+
   function syncHoldWithServer() {
     if (!holdsApiUrl) return;
+    holdSeq += 1;
+    const seq = holdSeq;
+    if (holdController && typeof holdController.abort === 'function') {
+      holdController.abort();
+    }
+    holdController = typeof window.AbortController === 'function' ? new window.AbortController() : null;
+    const signal = holdController ? holdController.signal : undefined;
+
     if (selectedSeats.length === 0) {
       window
         .fetch(holdsApiUrl, {
           method: 'DELETE',
           credentials: 'same-origin',
           headers: { 'X-CSRFToken': getCsrfToken() },
+          signal: signal,
         })
         .then(function () {
+          if (seq !== holdSeq) return;
           if (ttlController) ttlController.setExpiry(null);
         })
         .catch(function () {});
@@ -209,6 +222,7 @@
           'X-CSRFToken': getCsrfToken(),
         },
         body: JSON.stringify({ seats: selectedSeats, replace_existing: true }),
+        signal: signal,
       })
       .then(function (resp) {
         return resp.json().then(function (data) {
@@ -216,6 +230,7 @@
         });
       })
       .then(function (res) {
+        if (seq !== holdSeq) return;
         if (res.ok && res.data && res.data.expires_at) {
           if (ttlController) {
             const firstTime = !config.holdExpiresAt;
@@ -273,6 +288,23 @@
       input.value = String(next);
       display.textContent = String(next);
       updateSummary();
+    });
+  });
+
+  // Filtro de categorias da Bomboniere
+  const snackFilterBtns = document.querySelectorAll('.snack-filter-btn[data-snack-cat]');
+  const snackItems = document.querySelectorAll('[data-snack-category]');
+  snackFilterBtns.forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      const cat = btn.dataset.snackCat;
+      snackFilterBtns.forEach(function (b) {
+        const active = b === btn;
+        b.classList.toggle('is-active', active);
+        b.setAttribute('aria-pressed', active ? 'true' : 'false');
+      });
+      snackItems.forEach(function (item) {
+        item.hidden = cat !== 'all' && item.dataset.snackCategory !== cat;
+      });
     });
   });
 

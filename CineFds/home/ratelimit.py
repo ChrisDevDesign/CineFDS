@@ -6,11 +6,15 @@ from django.core.cache import cache
 
 
 def get_client_ip(request):
+    """Extrai o IP do cliente a partir da direita no XFF conforme proxies confiáveis."""
     trust_xff = getattr(settings, 'RATELIMIT_TRUST_X_FORWARDED_FOR', False)
     if trust_xff:
         xff = request.META.get('HTTP_X_FORWARDED_FOR', '')
-        if xff:
-            return xff.split(',')[0].strip()
+        parts = [p.strip() for p in xff.split(',') if p.strip()]
+        if parts:
+            trusted_hops = max(1, int(getattr(settings, 'RATELIMIT_TRUSTED_PROXY_COUNT', 1)))
+            idx = max(0, len(parts) - trusted_hops)
+            return parts[idx]
     return (request.META.get('REMOTE_ADDR') or '127.0.0.1').strip()
 
 

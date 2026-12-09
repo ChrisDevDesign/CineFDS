@@ -75,7 +75,7 @@
         <div id="cartao-group">
           <div class="field-group">
             <label for="numero_cartao" class="field-label">Número do cartão</label>
-            <input type="text" id="numero_cartao" name="numero_cartao" value="{{ form_data.numero_cartao }}" inputmode="numeric" spellcheck="false" autocomplete="cc-number" placeholder="0000 0000 0000 0000">
+            <input type="text" id="numero_cartao" name="numero_cartao" value="" inputmode="numeric" spellcheck="false" autocomplete="cc-number" placeholder="0000 0000 0000 0000">
           </div>
           <div class="field-group">
             <label for="endereco" class="field-label">Endereço de cobrança</label>
@@ -119,6 +119,13 @@
             <span class="tabular">R$ {{ fi.subtotal|floatformat:2 }}</span>
           </div>
         {% endfor %}
+
+        {% if discount_amount > 0 %}
+          <div class="summary-row" style="color:#a8e6b5;">
+            <span>Cupom ({{ applied_coupon.code }})</span>
+            <span class="tabular">− R$ {{ discount_amount|floatformat:2 }}</span>
+          </div>
+        {% endif %}
       </div>
 
       <div class="summary-total" style="margin-bottom:0;">

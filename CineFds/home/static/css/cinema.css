@@ -2295,3 +2295,132 @@ select option {
     color: GrayText;
   }
 }
+
+/* ==========================================================================
+   Fase 2.1 · Bomboniere Rica, 3 Modalidades de Ingresso, Cupom e POST Nav
+   ========================================================================== */
+
+.nav-link-btn {
+  background: transparent;
+  border: 0;
+  font: inherit;
+  cursor: pointer;
+}
+
+.bomboniere-grid-rich {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
+  gap: 0.95rem;
+}
+
+.snack-card-rich {
+  display: grid;
+  grid-template-columns: 92px minmax(0, 1fr);
+  gap: 0.95rem;
+  align-items: center;
+  padding: 0.85rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-subtle);
+  background-color: var(--bg-inset);
+}
+
+.snack-thumb-rich {
+  width: 92px;
+  height: 92px;
+  border-radius: var(--radius-xs);
+  overflow: hidden;
+  background-color: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--ink-muted);
+  flex-shrink: 0;
+}
+
+.snack-thumb-rich img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.snack-meta-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  margin-bottom: 0.25rem;
+}
+
+.snack-cat-tag {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--ink-muted);
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+.snack-badge-highlight {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.12rem 0.45rem;
+  border-radius: var(--radius-xs);
+  background-color: var(--accent-marquee-soft);
+  border: 1px solid var(--accent-marquee);
+  color: var(--accent-marquee);
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+.snack-desc {
+  margin: 0.2rem 0 0.45rem;
+  font-size: 0.83rem;
+  line-height: 1.38;
+  color: var(--ink-muted);
+}
+
+.snack-bottom-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+  margin-top: 0.35rem;
+}
+
+.ticket-qty-grid-3 {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 0.75rem;
+  margin-bottom: 0.85rem;
+}
+
+.ticket-policy-note {
+  margin: 0.5rem 0 1rem;
+  padding: 0.65rem 0.85rem;
+  border-radius: var(--radius-xs);
+  border: 1px solid var(--border-subtle);
+  background-color: var(--bg-inset);
+  font-size: 0.84rem;
+  color: var(--ink-muted);
+}
+
+.ticket-policy-note summary {
+  cursor: pointer;
+  color: var(--ink-secondary);
+  font-weight: 600;
+}
+
+.ticket-policy-note p {
+  margin: 0.5rem 0 0;
+  line-height: 1.45;
+}
+
+.coupon-box {
+  margin-top: 0.85rem;
+  padding: 0.85rem;
+  border-radius: var(--radius-xs);
+  border: 1px dashed var(--border-strong);
+  background-color: var(--bg-inset);
+}
+

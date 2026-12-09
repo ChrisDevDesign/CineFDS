@@ -113,50 +113,73 @@
 
         {% if comidas_with_qty %}
           <section class="panel" aria-label="Bomboniere">
-            <h2 style="font-size:1.75rem; margin-bottom:0.35rem;">Bomboniere (opcional)</h2>
-            <p class="field-hint" style="margin-bottom:1.15rem;">Adicione pipoca, bebidas ou combos ao seu pedido.</p>
+            <div style="display:flex; flex-wrap:wrap; align-items:baseline; justify-content:space-between; gap:0.75rem; margin-bottom:0.85rem;">
+              <div>
+                <h2 style="font-size:1.75rem; margin-bottom:0.2rem;">Bomboniere (opcional)</h2>
+                <p class="field-hint">Adicione combos, pipocas fresquinhas, salgados ou bebidas ao seu pedido.</p>
+              </div>
+              {% if comida_categories %}
+                <div class="filter-bar" role="group" aria-label="Filtrar itens da bomboniere por categoria">
+                  <button type="button" class="filter-chip snack-filter-btn is-active" data-snack-cat="all" aria-pressed="true">Todos</button>
+                  {% for cat_code, cat_label in comida_categories %}
+                    <button type="button" class="filter-chip snack-filter-btn" data-snack-cat="{{ cat_code }}" aria-pressed="false">{{ cat_label }}</button>
+                  {% endfor %}
+                </div>
+              {% endif %}
+            </div>
 
-            <div class="bomboniere-grid">
+            <div class="bomboniere-grid bomboniere-grid-rich">
               {% for entry in comidas_with_qty %}
-                <div class="snack-row" data-testid="snack-item">
-                  <div class="snack-thumb">
-                    {% if entry.comida.imagem %}
-                      <img src="{{ entry.comida.imagem.url }}" alt="{{ entry.comida.nome }}" width="68" height="68" loading="lazy" data-img-fallback="hide">
+                <div class="snack-card-rich snack-row" data-testid="snack-item" data-snack-category="{{ entry.comida.categoria }}">
+                  <div class="snack-thumb-rich">
+                    {% if entry.comida.image_url %}
+                      <img src="{{ entry.comida.image_url }}" alt="{{ entry.comida.nome }}" width="96" height="96" loading="lazy" data-img-fallback="hide">
                     {% else %}
-                      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+                      <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
                         <path d="M18 8h1a4 4 0 0 1 0 8h-1M2 8h16v9a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V8zM6 1v3M10 1v3M14 1v3"/>
                       </svg>
                     {% endif %}
                   </div>
                   <div class="snack-info">
+                    <div class="snack-meta-top">
+                      <span class="snack-cat-tag">{{ entry.comida.get_categoria_display }}</span>
+                      {% if entry.comida.destaque %}
+                        <span class="snack-badge-highlight">{{ entry.comida.destaque }}</span>
+                      {% endif %}
+                    </div>
                     <div class="snack-name">{{ entry.comida.nome }}</div>
-                    <div class="snack-price">R$ {{ entry.comida.preco|floatformat:2 }}</div>
-                  </div>
-                  <div class="qty-control">
-                    <button
-                      type="button"
-                      class="qty-btn snack-qty-btn"
-                      data-food-id="{{ entry.comida.id }}"
-                      data-delta="-1"
-                      aria-label="Remover {{ entry.comida.nome }}"
-                    >−</button>
-                    <span class="qty-value" id="snack-display-{{ entry.comida.id }}">{{ entry.qty }}</span>
-                    <input
-                      type="hidden"
-                      name="comida_{{ entry.comida.id }}"
-                      id="snack-input-{{ entry.comida.id }}"
-                      class="snack-qty-input"
-                      value="{{ entry.qty }}"
-                      data-name="{{ entry.comida.nome }}"
-                      data-price="{{ entry.comida.preco|unlocalize }}"
-                    >
-                    <button
-                      type="button"
-                      class="qty-btn snack-qty-btn"
-                      data-food-id="{{ entry.comida.id }}"
-                      data-delta="1"
-                      aria-label="Adicionar {{ entry.comida.nome }}"
-                    >+</button>
+                    {% if entry.comida.descricao %}
+                      <p class="snack-desc">{{ entry.comida.descricao }}</p>
+                    {% endif %}
+                    <div class="snack-bottom-row">
+                      <div class="snack-price">R$ {{ entry.comida.preco|floatformat:2 }}</div>
+                      <div class="qty-control">
+                        <button
+                          type="button"
+                          class="qty-btn snack-qty-btn"
+                          data-food-id="{{ entry.comida.id }}"
+                          data-delta="-1"
+                          aria-label="Remover {{ entry.comida.nome }}"
+                        >−</button>
+                        <span class="qty-value" id="snack-display-{{ entry.comida.id }}">{{ entry.qty }}</span>
+                        <input
+                          type="hidden"
+                          name="comida_{{ entry.comida.id }}"
+                          id="snack-input-{{ entry.comida.id }}"
+                          class="snack-qty-input"
+                          value="{{ entry.qty }}"
+                          data-name="{{ entry.comida.nome }}"
+                          data-price="{{ entry.comida.preco|unlocalize }}"
+                        >
+                        <button
+                          type="button"
+                          class="qty-btn snack-qty-btn"
+                          data-food-id="{{ entry.comida.id }}"
+                          data-delta="1"
+                          aria-label="Adicionar {{ entry.comida.nome }}"
+                        >+</button>
+                      </div>
+                    </div>
                   </div>
                 </div>
               {% endfor %}

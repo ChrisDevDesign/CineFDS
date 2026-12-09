@@ -9,12 +9,14 @@ from django.shortcuts import render
 from home.models import Movie, Order, Session
 from home.ratelimit import get_client_ip, record_rate_hit
 from home.services.reservations import (
+    HoldLimitError,
     SeatConflictError,
     SessionInactiveError,
     acquire_seat_holds,
     get_session_seat_map,
     release_seat_holds,
 )
+from home.services.scheduling import upcoming_sessions_qs
 
 from .errors import api_error, api_login_required
 from .openapi import build_openapi_schema
@@ -69,7 +71,12 @@ def _check_api_write_rate_limit(request):
 
 def api_movies(request):
     if request.method != 'GET':
-        return api_error('METHOD_NOT_ALLOWED', 'Use GET neste endpoint.', status=405)
+        return api_error(
+            'METHOD_NOT_ALLOWED',
+            'Use GET neste endpoint.',
+            status=405,
+            headers={'Allow': 'GET'},
+        )
 
     try:
         page, page_size = parse_pagination_params(request)
@@ -85,7 +92,7 @@ def api_movies(request):
             details={'allowed': sorted(ALLOWED_MOVIE_ORDERINGS)},
         )
 
-    sessions_qs = Session.objects.filter(is_active=True).select_related('room').order_by(
+    sessions_qs = upcoming_sessions_qs().select_related('room').order_by(
         'session_date', 'start_time'
     )
     movies_qs = Movie.objects.select_related('category').prefetch_related(
@@ -129,11 +136,17 @@ def api_movies(request):
 
 def api_session_seats(request, session_uid):
     if request.method != 'GET':
-        return api_error('METHOD_NOT_ALLOWED', 'Use GET neste endpoint.', status=405)
+        return api_error(
+            'METHOD_NOT_ALLOWED',
+            'Use GET neste endpoint.',
+            status=405,
+            headers={'Allow': 'GET'},
+        )
 
     session = (
-        Session.objects.select_related('movie', 'room')
-        .filter(uid=session_uid, is_active=True)
+        upcoming_sessions_qs()
+        .select_related('movie', 'room')
+        .filter(uid=session_uid)
         .first()
     )
     if not session:
@@ -172,7 +185,10 @@ def api_session_seats(request, session_uid):
 def api_session_holds(request, session_uid):
     if request.method not in ('POST', 'DELETE'):
         return api_error(
-            'METHOD_NOT_ALLOWED', 'Use POST ou DELETE neste endpoint.', status=405
+            'METHOD_NOT_ALLOWED',
+            'Use POST ou DELETE neste endpoint.',
+            status=405,
+            headers={'Allow': 'POST, DELETE'},
         )
 
     rl_resp = _check_api_write_rate_limit(request)
@@ -231,7 +247,14 @@ def api_session_holds(request, session_uid):
         return api_error('VALIDATION_ERROR', 'Payload deve ser um objeto JSON.', status=400)
 
     raw_seats = body.get('seats')
-    replace_existing = bool(body.get('replace_existing', True))
+    raw_replace = body.get('replace_existing', True)
+    if not isinstance(raw_replace, bool):
+        return api_error(
+            'VALIDATION_ERROR',
+            'Campo replace_existing deve ser booleano (true/false).',
+            status=400,
+        )
+    replace_existing = raw_replace
 
     if not isinstance(raw_seats, list) or not raw_seats:
         return api_error(
@@ -265,6 +288,12 @@ def api_session_holds(request, session_uid):
             session_key=session_key,
             replace_existing=replace_existing,
         )
+    except HoldLimitError as exc:
+        return api_error(
+            'HOLD_LIMIT_EXCEEDED',
+            str(exc),
+            status=409,
+        )
     except SessionInactiveError as exc:
         return api_error('SESSION_INACTIVE', str(exc), status=409)
     except SeatConflictError as exc:
@@ -291,7 +320,12 @@ def api_session_holds(request, session_uid):
 @api_login_required
 def api_orders(request):
     if request.method != 'GET':
-        return api_error('METHOD_NOT_ALLOWED', 'Use GET neste endpoint.', status=405)
+        return api_error(
+            'METHOD_NOT_ALLOWED',
+            'Use GET neste endpoint.',
+            status=405,
+            headers={'Allow': 'GET'},
+        )
 
     try:
         page, page_size = parse_pagination_params(request)
@@ -336,7 +370,12 @@ def api_orders(request):
 
 def api_openapi_schema(request):
     if request.method != 'GET':
-        return api_error('METHOD_NOT_ALLOWED', 'Use GET neste endpoint.', status=405)
+        return api_error(
+            'METHOD_NOT_ALLOWED',
+            'Use GET neste endpoint.',
+            status=405,
+            headers={'Allow': 'GET'},
+        )
     return JsonResponse(build_openapi_schema(request), status=200)
 
 

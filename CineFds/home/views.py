@@ -19,6 +19,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
+from django.views.decorators.http import require_POST
 
 from .audit import compute_diff, log_admin_action, snapshot_movie, snapshot_session
 from .forms import CategoryForm, ComidaForm, MovieForm, ProfileForm, SessionForm
@@ -28,6 +29,7 @@ from .models import (
     CartFoodItem,
     CartItems,
     Comida,
+    Coupon,
     Movie,
     MovieCategory,
     Order,
@@ -38,6 +40,7 @@ from .models import (
 )
 from .ratelimit import get_client_ip, is_rate_limited, record_rate_hit, reset_rate_limit
 from .services.reservations import (
+    HoldLimitError,
     SeatConflictError,
     SessionInactiveError,
     acquire_seat_holds,
@@ -46,7 +49,11 @@ from .services.reservations import (
     get_session_seat_map,
     release_seat_holds,
 )
-from .services.scheduling import resolve_session, sync_movie_legacy_showtimes
+from .services.scheduling import (
+    resolve_session,
+    sync_movie_legacy_showtimes,
+    upcoming_sessions_qs,
+)
 from .tickets import (
     build_ticket_token,
     build_ticket_validation_url,
@@ -134,10 +141,14 @@ def home(request):
     today = timezone.localdate()
     category_uid = (request.GET.get('categoria') or '').strip()
     raw_date = (request.GET.get('data') or '').strip()
+    raw_format = (request.GET.get('formato') or '').strip().lower()
+    valid_formats = {code for code, _ in Room.ROOM_TYPE_CHOICES}
+    selected_format = raw_format if raw_format in valid_formats else ''
 
+    # C2: Apenas sessões futuras (data/hora > agora) entram na vitrine e nos filtros
+    upcoming_base = upcoming_sessions_qs()
     available_dates = list(
-        Session.objects.filter(is_active=True, session_date__gte=today)
-        .values_list('session_date', flat=True)
+        upcoming_base.values_list('session_date', flat=True)
         .distinct()
         .order_by('session_date')[:7]
     )
@@ -145,7 +156,8 @@ def home(request):
     if raw_date:
         try:
             parsed = date.fromisoformat(raw_date)
-            selected_date = parsed
+            if parsed >= today:
+                selected_date = parsed
         except ValueError:
             selected_date = None
 
@@ -158,11 +170,18 @@ def home(request):
         for d in available_dates
     ]
 
-    sessions_filter = Session.objects.filter(is_active=True).select_related('room').order_by(
+    format_choices = [
+        {'code': code, 'label': label, 'active': selected_format == code}
+        for code, label in Room.ROOM_TYPE_CHOICES
+    ]
+
+    sessions_filter = upcoming_base.select_related('room').order_by(
         'session_date', 'start_time'
     )
     if selected_date:
         sessions_filter = sessions_filter.filter(session_date=selected_date)
+    if selected_format:
+        sessions_filter = sessions_filter.filter(room__room_type=selected_format)
 
     categories = MovieCategory.objects.annotate(movie_count=Count('movies'))
     movies_qs = Movie.objects.select_related('category').prefetch_related(
@@ -180,17 +199,21 @@ def home(request):
             if active_category:
                 movies_qs = movies_qs.filter(category=active_category)
 
-    if selected_date:
-        movies_qs = movies_qs.filter(
-            sessions__is_active=True, sessions__session_date=selected_date
-        ).distinct()
+    if selected_date or selected_format:
+        matching_movie_ids = sessions_filter.values_list('movie_id', flat=True).distinct()
+        movies_qs = movies_qs.filter(uid__in=matching_movie_ids)
 
-    all_movies = list(
-        Movie.objects.select_related('category').prefetch_related(
-            Prefetch('sessions', queryset=sessions_filter)
+    movies = list(movies_qs)
+    featured_movie = None
+    if not active_category and not selected_date and not selected_format:
+        featured_movie = movies[0] if movies else None
+    else:
+        featured_movie = (
+            Movie.objects.select_related('category')
+            .prefetch_related(Prefetch('sessions', queryset=sessions_filter))
+            .first()
         )
-    )
-    featured_movie = all_movies[0] if all_movies else None
+
     featured_room_groups = []
     if featured_movie:
         feat_sessions = list(featured_movie.sessions.all())
@@ -201,7 +224,6 @@ def home(request):
                 feat_sessions = day_sessions
         featured_room_groups = _group_sessions_by_room(feat_sessions)
 
-    movies = list(movies_qs)
     for m in movies:
         m_sessions = list(m.sessions.all())
         if not selected_date and available_dates:
@@ -211,7 +233,7 @@ def home(request):
         else:
             m.display_sessions = m_sessions
 
-    comidas = Comida.objects.all()[:6]
+    comidas = Comida.objects.all()[:8]
 
     context = {
         'movies': movies,
@@ -221,6 +243,8 @@ def home(request):
         'active_category': active_category,
         'date_choices': date_choices,
         'selected_date': selected_date,
+        'format_choices': format_choices,
+        'selected_format': selected_format,
         'comidas': comidas,
         'range': range(1, 6),
     }
@@ -243,18 +267,12 @@ def movie_detail(request, movie_uid):
         .exclude(uid=movie.uid)[:4]
     )
 
+    # C1/C2: Apenas sessões futuras reais (nunca cria sessão em GET nem exibe passadas)
     all_sessions = list(
-        movie.sessions.filter(is_active=True)
+        upcoming_sessions_qs(movie.sessions)
         .select_related('room')
         .order_by('session_date', 'start_time', 'room__name')
     )
-    if not all_sessions and movie.legacy_showtimes:
-        sync_movie_legacy_showtimes(movie, session_date=today)
-        all_sessions = list(
-            movie.sessions.filter(is_active=True)
-            .select_related('room')
-            .order_by('session_date', 'start_time', 'room__name')
-        )
 
     session_dates = sorted({s.session_date for s in all_sessions})
     raw_date = (request.GET.get('data') or '').strip()
@@ -267,12 +285,12 @@ def movie_detail(request, movie_uid):
         except ValueError:
             selected_date = None
     if selected_date is None and session_dates:
-        upcoming = [d for d in session_dates if d >= today]
-        selected_date = upcoming[0] if upcoming else session_dates[0]
+        selected_date = session_dates[0]
 
     day_sessions = [s for s in all_sessions if s.session_date == selected_date]
     room_groups = _group_sessions_by_room(day_sessions)
-    first_session_uid = str(day_sessions[0].uid) if day_sessions else ''
+    first_session = day_sessions[0] if day_sessions else None
+    first_session_uid = str(first_session.uid) if first_session else ''
 
     date_tabs = [
         {
@@ -283,9 +301,18 @@ def movie_detail(request, movie_uid):
         for d in session_dates
     ]
 
+    unit_price = first_session.effective_price if first_session else Decimal(movie.price)
     detail_config = {
-        'unitPrice': float(day_sessions[0].effective_price) if day_sessions else float(movie.price),
+        'unitPrice': float(unit_price),
         'sessionPrices': {str(s.uid): float(s.effective_price) for s in day_sessions},
+        'sessionMeta': {
+            str(s.uid): {
+                'room': s.room.name,
+                'format': s.room.get_room_type_display(),
+                'price': float(s.effective_price),
+            }
+            for s in day_sessions
+        },
     }
 
     context = {
@@ -298,7 +325,11 @@ def movie_detail(request, movie_uid):
         'date_tabs': date_tabs,
         'selected_date': selected_date,
         'room_groups': room_groups,
+        'first_session': first_session,
         'first_session_uid': first_session_uid,
+        'unit_price': unit_price,
+        'half_unit_price': (unit_price * Decimal('0.5')).quantize(Decimal('0.01')),
+        'club_unit_price': (unit_price * Decimal('0.8')).quantize(Decimal('0.01')),
         'detail_config': detail_config,
         'range': range(1, 6),
     }
@@ -329,7 +360,7 @@ def rate_movie(request, movie_uid):
 
 def search_movies(request):
     query = (request.GET.get('q') or '').strip()
-    sessions_qs = Session.objects.filter(is_active=True).select_related('room')
+    sessions_qs = upcoming_sessions_qs().select_related('room')
     qs = Movie.objects.select_related('category').prefetch_related(
         Prefetch('sessions', queryset=sessions_qs)
     )
@@ -356,9 +387,8 @@ def login_page(request):
         client_ip = get_client_ip(request)
         user_key = f'{client_ip}:{username.lower()}'
 
-        # Rate limit 1: teto por IP (anti password spraying: 20 POSTs / 5 min)
-        ip_blocked, ip_retry = record_rate_hit('login_ip', client_ip, 20, 300)
-        # Rate limit 2: teto por IP + usuário (5 falhas / 5 min)
+        # A3: checa teto de falhas por IP e por IP+usuário (logins válidos não consomem bucket!)
+        ip_blocked, ip_retry = is_rate_limited('login_ip', client_ip, 20, 300)
         user_blocked, user_retry = is_rate_limited('login_fail', user_key, 5, 300)
 
         if ip_blocked or user_blocked:
@@ -394,6 +424,7 @@ def login_page(request):
             messages.success(request, f'Bem-vindo de volta, {user_obj.username}.')
             return redirect(_safe_next_url(request))
 
+        record_rate_hit('login_ip', client_ip, 20, 300)
         record_rate_hit('login_fail', user_key, 5, 300)
         messages.error(request, 'Usuário ou senha incorretos.')
         return render(
@@ -483,6 +514,7 @@ def register_page(request):
     return render(request, 'register.html', {'next': next_url})
 
 
+@require_POST
 def logout_view(request):
     if request.user.is_authenticated:
         cart_obj = _get_open_cart(request.user, create=False)
@@ -493,35 +525,32 @@ def logout_view(request):
 
 
 @login_required(login_url='/login/')
+@require_POST
 def add_cart(request, movie_uid):
     movie_obj = get_object_or_404(Movie, uid=movie_uid)
     cart_obj = _get_open_cart(request.user, create=True)
 
     raw_session_uid = (
-        request.POST.get('session_uid')
-        or request.POST.get('session_id')
-        or request.GET.get('session_uid')
-        or request.GET.get('session_id')
-        or ''
+        request.POST.get('session_uid') or request.POST.get('session_id') or ''
     ).strip()
-    raw_showtime = (
-        request.POST.get('showtime') or request.GET.get('showtime') or ''
-    ).strip()
+    raw_showtime = (request.POST.get('showtime') or '').strip()
 
+    # C1/C2: Nunca cria sessões nem salas por ação de cliente; exige sessão existente e futura
     session_obj = resolve_session(
         movie_obj,
         session_uid=raw_session_uid or None,
         showtime_str=raw_showtime or None,
-        ensure=True,
+        ensure=False,
+        allow_past=False,
     )
+    if session_obj is None:
+        messages.error(
+            request,
+            'Sessão indisponível ou já encerrada. Escolha um horário disponível.',
+        )
+        return redirect('movie_detail', movie_uid=movie_obj.uid)
 
-    if session_obj:
-        requested_showtime = session_obj.time_label
-    else:
-        default_showtime = movie_obj.showtimes[0] if movie_obj.showtimes else 'Sessão única'
-        requested_showtime = raw_showtime or default_showtime
-        if movie_obj.showtimes and requested_showtime not in movie_obj.showtimes:
-            requested_showtime = default_showtime
+    requested_showtime = session_obj.time_label
 
     existing_items = list(cart_obj.cart_items.select_related('movie', 'session').all())
     switched = False
@@ -545,21 +574,29 @@ def add_cart(request, movie_uid):
         )
 
     if request.method == 'POST' and (
-        'inteira_qty' in request.POST or 'meia_qty' in request.POST
+        'inteira_qty' in request.POST
+        or 'meia_qty' in request.POST
+        or 'clube_qty' in request.POST
     ):
         try:
             inteira_qty = max(0, min(10, int(request.POST.get('inteira_qty', 0))))
             meia_qty = max(0, min(10, int(request.POST.get('meia_qty', 0))))
+            clube_qty = max(0, min(10, int(request.POST.get('clube_qty', 0))))
         except (TypeError, ValueError):
-            inteira_qty, meia_qty = 1, 0
+            inteira_qty, meia_qty, clube_qty = 1, 0, 0
 
-        if inteira_qty + meia_qty == 0:
+        if inteira_qty + meia_qty + clube_qty == 0:
             messages.error(request, 'Selecione pelo menos um ingresso.')
+            return redirect('movie_detail', movie_uid=movie_obj.uid)
+
+        if inteira_qty + meia_qty + clube_qty > 10:
+            messages.error(request, 'Você pode selecionar no máximo 10 ingressos por compra.')
             return redirect('movie_detail', movie_uid=movie_obj.uid)
 
         for ticket_type, qty in [
             (CartItems.TICKET_INTEIRA, inteira_qty),
             (CartItems.TICKET_MEIA, meia_qty),
+            (CartItems.TICKET_CLUBE, clube_qty),
         ]:
             if qty > 0:
                 item, created = CartItems.objects.get_or_create(
@@ -581,10 +618,12 @@ def add_cart(request, movie_uid):
         )
         return redirect('cart')
 
-    ticket_type = request.POST.get('ticket_type') or request.GET.get(
-        'ticket_type', CartItems.TICKET_INTEIRA
-    )
-    if ticket_type not in (CartItems.TICKET_INTEIRA, CartItems.TICKET_MEIA):
+    ticket_type = request.POST.get('ticket_type', CartItems.TICKET_INTEIRA)
+    if ticket_type not in (
+        CartItems.TICKET_INTEIRA,
+        CartItems.TICKET_MEIA,
+        CartItems.TICKET_CLUBE,
+    ):
         ticket_type = CartItems.TICKET_INTEIRA
 
     item, created = CartItems.objects.get_or_create(
@@ -627,13 +666,18 @@ def cart(request):
     current_showtime = items[0].showtime if items else ''
     available_sessions = (
         list(
-            primary_movie.sessions.filter(is_active=True)
+            upcoming_sessions_qs(primary_movie.sessions)
             .select_related('room')
             .order_by('session_date', 'start_time')
         )
         if primary_movie
         else []
     )
+    applied_coupon = cart_obj.coupon if (cart_obj and cart_obj.coupon_id) else None
+    subtotal_before_discount = (
+        cart_obj.subtotal_before_discount if cart_obj else Decimal('0.00')
+    )
+    discount_amount = cart_obj.discount_amount if cart_obj else Decimal('0.00')
 
     context = {
         'carts': cart_obj,
@@ -646,16 +690,58 @@ def cart(request):
         'total_tickets': cart_obj.total_tickets if cart_obj else 0,
         'tickets_subtotal': cart_obj.tickets_subtotal if cart_obj else Decimal('0.00'),
         'foods_subtotal': cart_obj.foods_subtotal if cart_obj else Decimal('0.00'),
+        'subtotal_before_discount': subtotal_before_discount,
+        'discount_amount': discount_amount,
+        'applied_coupon': applied_coupon,
         'total_price': cart_obj.total_price if cart_obj else Decimal('0.00'),
     }
     return render(request, 'cart.html', context)
 
 
 @login_required(login_url='/login/')
-def update_cart_item(request, cart_item_uid):
-    if request.method != 'POST':
+@require_POST
+def apply_coupon(request):
+    cart_obj = _get_open_cart(request.user, create=False)
+    if not cart_obj or not cart_obj.cart_items.exists():
+        messages.error(request, 'Adicione ingressos antes de aplicar um cupom.')
         return redirect('cart')
 
+    action = (request.POST.get('action') or 'apply').strip()
+    if action == 'remove':
+        cart_obj.coupon = None
+        cart_obj.save(update_fields=['coupon'])
+        _clear_checkout_session(request)
+        messages.info(request, 'Cupom removido do carrinho.')
+        return redirect('cart')
+
+    raw_code = (request.POST.get('coupon_code') or '').strip().upper()
+    if not raw_code:
+        messages.error(request, 'Informe o código do cupom.')
+        return redirect('cart')
+
+    coupon = Coupon.objects.filter(code__iexact=raw_code).first()
+    if not coupon:
+        messages.error(request, f'Cupom "{raw_code}" não encontrado.')
+        return redirect('cart')
+
+    ok, reason = coupon.validate_for_subtotal(cart_obj.subtotal_before_discount)
+    if not ok:
+        messages.error(request, reason)
+        return redirect('cart')
+
+    cart_obj.coupon = coupon
+    cart_obj.save(update_fields=['coupon'])
+    _clear_checkout_session(request)
+    messages.success(
+        request,
+        f'Cupom {coupon.code} aplicado ({coupon.description or "desconto ativo"}).',
+    )
+    return redirect('cart')
+
+
+@login_required(login_url='/login/')
+@require_POST
+def update_cart_item(request, cart_item_uid):
     cart_item = get_object_or_404(
         CartItems,
         uid=cart_item_uid,
@@ -678,7 +764,11 @@ def update_cart_item(request, cart_item_uid):
         cart_item.quantity -= 1
     elif action == 'set_type':
         new_type = request.POST.get('ticket_type', '')
-        if new_type in (CartItems.TICKET_INTEIRA, CartItems.TICKET_MEIA):
+        if new_type in (
+            CartItems.TICKET_INTEIRA,
+            CartItems.TICKET_MEIA,
+            CartItems.TICKET_CLUBE,
+        ):
             existing = (
                 CartItems.objects.filter(
                     cart=cart_item.cart,
@@ -705,6 +795,7 @@ def update_cart_item(request, cart_item_uid):
             session_uid=new_session_uid or None,
             showtime_str=new_showtime or None,
             ensure=False,
+            allow_past=False,
         )
         if new_sess:
             _release_cart_holds(request, cart_item.cart)
@@ -717,16 +808,8 @@ def update_cart_item(request, cart_item_uid):
                 f'Sessão atualizada para {new_sess.date_label} às {new_sess.time_label} ({new_sess.room.name}).',
             )
             return redirect('cart')
-        if new_showtime and (
-            not cart_item.movie.showtimes or new_showtime in cart_item.movie.showtimes
-        ):
-            _release_cart_holds(request, cart_item.cart)
-            cart_item.cart.cart_items.filter(movie=cart_item.movie).update(
-                showtime=new_showtime
-            )
-            _clear_checkout_session(request)
-            messages.success(request, f'Horário atualizado para {new_showtime}.')
-            return redirect('cart')
+        messages.error(request, 'Sessão selecionada indisponível ou já encerrada.')
+        return redirect('cart')
 
     cart_item.save()
     _clear_checkout_session(request)
@@ -734,6 +817,7 @@ def update_cart_item(request, cart_item_uid):
 
 
 @login_required(login_url='/login/')
+@require_POST
 def remove_cart_item(request, cart_item_uid):
     cart_item = get_object_or_404(
         CartItems,
@@ -770,13 +854,20 @@ def escolha_acento(request):
     )
     if session_obj is None:
         session_obj = resolve_session(
-            primary_movie, showtime_str=showtime, ensure=True
+            primary_movie, showtime_str=showtime, ensure=False, allow_past=False
         )
         if session_obj:
             cart_obj.cart_items.filter(movie=primary_movie).update(
                 session=session_obj, showtime=session_obj.time_label
             )
             showtime = session_obj.time_label
+
+    if session_obj is None or not session_obj.is_active or not session_obj.is_upcoming:
+        messages.error(
+            request,
+            'A sessão escolhida não está mais disponível. Selecione um novo horário.',
+        )
+        return redirect('cart')
 
     total_tickets = cart_obj.total_tickets
     if not request.session.session_key:
@@ -846,7 +937,7 @@ def escolha_acento(request):
                         session_key=session_key,
                         replace_existing=True,
                     )
-                except (SeatConflictError, SessionInactiveError) as exc:
+                except (SeatConflictError, SessionInactiveError, HoldLimitError) as exc:
                     messages.error(request, str(exc))
                     hold_ok = False
             elif any(s in occupied_seats for s in chosen_seats):
@@ -932,9 +1023,12 @@ def escolha_acento(request):
         'items': items,
         'total_tickets': total_tickets,
         'tickets_subtotal': cart_obj.tickets_subtotal,
+        'discount_amount': cart_obj.discount_amount,
+        'applied_coupon': cart_obj.coupon if cart_obj.coupon_id else None,
         'seat_grid': seat_grid,
         'selected_seats': selected_seats,
         'comidas_with_qty': comidas_with_qty,
+        'comida_categories': Comida.CATEGORY_CHOICES,
         'comidas': comidas,
         'seat_map_config': seat_map_config,
         'my_hold_expires_at': my_hold_expires_at,
@@ -1009,7 +1103,7 @@ def payment(request):
             'payment_method': payment_method,
             'nome': nome,
             'cpf': cpf,
-            'numero_cartao': numero_cartao,
+            'numero_cartao': '',  # Nunca devolve número de cartão em texto aberto no HTML
             'endereco': endereco,
         }
 
@@ -1062,6 +1156,9 @@ def payment(request):
                         request, 'Pagamento confirmado. Seu ingresso está pronto.'
                     )
                 return redirect('order_ticket', order_code=order.code)
+            except SessionInactiveError as exc:
+                messages.error(request, str(exc))
+                return redirect('cart')
             except SeatConflictError as exc:
                 messages.error(request, str(exc))
                 return redirect('escolha_acento')
@@ -1095,6 +1192,9 @@ def payment(request):
         'selected_seats': selected_seats,
         'tickets_subtotal': cart_obj.tickets_subtotal,
         'foods_subtotal': cart_obj.foods_subtotal,
+        'subtotal_before_discount': cart_obj.subtotal_before_discount,
+        'discount_amount': cart_obj.discount_amount,
+        'applied_coupon': cart_obj.coupon if cart_obj.coupon_id else None,
         'total_price': cart_obj.total_price,
         'form_data': form_data,
         'idempotency_key': idempotency_key,
@@ -1245,52 +1345,81 @@ def validar_ingresso(request, token=None):
                         changes={'reason': 'order_not_found_or_uid_mismatch'},
                     )
                 else:
-                    now = timezone.now()
-                    with transaction.atomic():
-                        updated = Order.objects.filter(
-                            pk=order.pk, checked_in_at__isnull=True
-                        ).update(checked_in_at=now, checked_in_by=request.user)
-
-                    order.refresh_from_db()
-                    if updated == 1:
-                        result_status = 'valid'
-                        result_message = 'Entrada liberada e registrada com sucesso.'
-                        http_status = 200
+                    order_expired = (
+                        order.session_date_snapshot is not None
+                        and order.session_date_snapshot < timezone.localdate() - timedelta(days=1)
+                    )
+                    session_cancelled = order.session is not None and not order.session.is_active
+                    if session_cancelled or order_expired:
+                        result_status = 'invalid'
+                        result_message = (
+                            'A sessão deste ingresso foi cancelada.'
+                            if session_cancelled
+                            else 'Ingresso expirado (sessão de data anterior).'
+                        )
+                        http_status = 400
                         log_admin_action(
                             request,
-                            action='ticket_checkin',
+                            action='ticket_checkin_invalid',
                             entity_type='Order',
                             entity_id=order.code,
                             entity_label=f'{order.code} ({order.movie_name_snapshot})',
                             changes={
-                                'seats': order.seats_summary,
-                                'showtime': order.showtime,
-                                'checked_in_at': order.checked_in_at.isoformat(),
+                                'reason': 'session_cancelled' if session_cancelled else 'session_expired',
+                                'session_date': (
+                                    order.session_date_snapshot.isoformat()
+                                    if order.session_date_snapshot
+                                    else None
+                                ),
                             },
                         )
                     else:
-                        result_status = 'replay'
-                        result_message = 'Este ingresso já foi utilizado anteriormente.'
-                        http_status = 409
-                        log_admin_action(
-                            request,
-                            action='ticket_checkin_replay',
-                            entity_type='Order',
-                            entity_id=order.code,
-                            entity_label=f'{order.code} ({order.movie_name_snapshot})',
-                            changes={
-                                'original_checked_in_at': (
-                                    order.checked_in_at.isoformat()
-                                    if order.checked_in_at
-                                    else None
-                                ),
-                                'original_operator': (
-                                    order.checked_in_by.username
-                                    if order.checked_in_by
-                                    else ''
-                                ),
-                            },
-                        )
+                        now = timezone.now()
+                        with transaction.atomic():
+                            updated = Order.objects.filter(
+                                pk=order.pk, checked_in_at__isnull=True
+                            ).update(checked_in_at=now, checked_in_by=request.user)
+
+                            order.refresh_from_db()
+                            if updated == 1:
+                                result_status = 'valid'
+                                result_message = 'Entrada liberada e registrada com sucesso.'
+                                http_status = 200
+                                log_admin_action(
+                                    request,
+                                    action='ticket_checkin',
+                                    entity_type='Order',
+                                    entity_id=order.code,
+                                    entity_label=f'{order.code} ({order.movie_name_snapshot})',
+                                    changes={
+                                        'seats': order.seats_summary,
+                                        'showtime': order.showtime,
+                                        'checked_in_at': order.checked_in_at.isoformat(),
+                                    },
+                                )
+                            else:
+                                result_status = 'replay'
+                                result_message = 'Este ingresso já foi utilizado anteriormente.'
+                                http_status = 409
+                                log_admin_action(
+                                    request,
+                                    action='ticket_checkin_replay',
+                                    entity_type='Order',
+                                    entity_id=order.code,
+                                    entity_label=f'{order.code} ({order.movie_name_snapshot})',
+                                    changes={
+                                        'original_checked_in_at': (
+                                            order.checked_in_at.isoformat()
+                                            if order.checked_in_at
+                                            else None
+                                        ),
+                                        'original_operator': (
+                                            order.checked_in_by.username
+                                            if order.checked_in_by
+                                            else ''
+                                        ),
+                                    },
+                                )
     elif extracted:
         # GET somente leitura (nunca muta estado!)
         try:
@@ -1310,6 +1439,17 @@ def validar_ingresso(request, token=None):
                 result_message = 'Ingresso não encontrado.'
                 http_status = 404
                 order = None
+            elif order.session is not None and not order.session.is_active:
+                result_status = 'invalid'
+                result_message = 'A sessão deste ingresso foi cancelada.'
+                http_status = 400
+            elif (
+                order.session_date_snapshot is not None
+                and order.session_date_snapshot < timezone.localdate() - timedelta(days=1)
+            ):
+                result_status = 'invalid'
+                result_message = 'Ingresso expirado (sessão de data anterior).'
+                http_status = 400
             elif order.is_checked_in:
                 result_status = 'replay'
                 result_message = 'Este ingresso já foi utilizado anteriormente.'
@@ -1356,15 +1496,16 @@ def gerenciar_sessoes(request):
     if request.method == 'POST':
         form = SessionForm(request.POST)
         if form.is_valid():
-            sess = form.save()
-            log_admin_action(
-                request,
-                action='create',
-                entity_type='Session',
-                entity_id=sess.uid,
-                entity_label=str(sess),
-                changes=snapshot_session(sess),
-            )
+            with transaction.atomic():
+                sess = form.save()
+                log_admin_action(
+                    request,
+                    action='create',
+                    entity_type='Session',
+                    entity_id=sess.uid,
+                    entity_label=str(sess),
+                    changes=snapshot_session(sess),
+                )
             messages.success(request, f'Sessão cadastrada: {sess}.')
             return redirect('gerenciar_sessoes')
     else:
@@ -1452,16 +1593,17 @@ def add_movie(request):
     if request.method == 'POST':
         form = MovieForm(request.POST)
         if form.is_valid():
-            movie = form.save()
-            sync_movie_legacy_showtimes(movie)
-            log_admin_action(
-                request,
-                action='create',
-                entity_type='Movie',
-                entity_id=movie.uid,
-                entity_label=movie.movie_name,
-                changes=snapshot_movie(movie),
-            )
+            with transaction.atomic():
+                movie = form.save()
+                sync_movie_legacy_showtimes(movie, prune_missing=False)
+                log_admin_action(
+                    request,
+                    action='create',
+                    entity_type='Movie',
+                    entity_id=movie.uid,
+                    entity_label=movie.movie_name,
+                    changes=snapshot_movie(movie),
+                )
             messages.success(request, f'Filme "{movie.movie_name}" cadastrado.')
             return redirect('lista_filmes')
     else:
@@ -1483,17 +1625,18 @@ def editar_filme(request, movie_uid=None):
         before = snapshot_movie(selected_movie)
         form = MovieForm(request.POST, instance=selected_movie)
         if form.is_valid():
-            movie = form.save()
-            sync_movie_legacy_showtimes(movie)
-            after = snapshot_movie(movie)
-            log_admin_action(
-                request,
-                action='update',
-                entity_type='Movie',
-                entity_id=movie.uid,
-                entity_label=movie.movie_name,
-                changes=compute_diff(before, after),
-            )
+            with transaction.atomic():
+                movie = form.save()
+                # A1: Session é a fonte única de agenda; editar filme nunca apaga/desativa sessões manuais
+                after = snapshot_movie(movie)
+                log_admin_action(
+                    request,
+                    action='update',
+                    entity_type='Movie',
+                    entity_id=movie.uid,
+                    entity_label=movie.movie_name,
+                    changes=compute_diff(before, after),
+                )
             messages.success(request, 'Filme atualizado com sucesso.')
             return redirect('lista_filmes')
         messages.error(request, 'Corrija os campos destacados antes de salvar.')
@@ -1514,18 +1657,30 @@ def remover_filme(request):
         filme_uid = request.POST.get('filme_uid') or request.POST.get('movie_uid')
         if filme_uid:
             movie = get_object_or_404(Movie, uid=filme_uid)
+            # M3: Protege histórico de pedidos e SeatReservation contra exclusão em cascata
+            if (
+                Order.objects.filter(movie=movie).exists()
+                or SeatReservation.objects.filter(movie=movie).exists()
+            ):
+                messages.error(
+                    request,
+                    f'Não é possível excluir "{movie.movie_name}" porque já possui ingressos vendidos. '
+                    'Desative suas sessões em Salas e Sessões.',
+                )
+                return redirect('lista_filmes')
             snap = snapshot_movie(movie)
             name = movie.movie_name
             uid_str = str(movie.uid)
-            movie.delete()
-            log_admin_action(
-                request,
-                action='delete',
-                entity_type='Movie',
-                entity_id=uid_str,
-                entity_label=name,
-                changes=snap,
-            )
+            with transaction.atomic():
+                movie.delete()
+                log_admin_action(
+                    request,
+                    action='delete',
+                    entity_type='Movie',
+                    entity_id=uid_str,
+                    entity_label=name,
+                    changes=snap,
+                )
             messages.success(request, f'Filme "{name}" removido com sucesso.')
             return redirect('lista_filmes')
         messages.error(request, 'Nenhum filme informado para remoção.')
@@ -1541,20 +1696,36 @@ def delete_movie_by_name(request):
             return redirect('remover_filme')
         qs = list(Movie.objects.select_related('category').filter(movie_name__iexact=movie_name))
         if qs:
+            blocked = []
+            removed = 0
             for movie in qs:
+                if (
+                    Order.objects.filter(movie=movie).exists()
+                    or SeatReservation.objects.filter(movie=movie).exists()
+                ):
+                    blocked.append(movie.movie_name)
+                    continue
                 snap = snapshot_movie(movie)
                 uid_str = str(movie.uid)
                 label = movie.movie_name
-                movie.delete()
-                log_admin_action(
+                with transaction.atomic():
+                    movie.delete()
+                    log_admin_action(
+                        request,
+                        action='delete',
+                        entity_type='Movie',
+                        entity_id=uid_str,
+                        entity_label=label,
+                        changes=snap,
+                    )
+                removed += 1
+            if blocked:
+                messages.error(
                     request,
-                    action='delete',
-                    entity_type='Movie',
-                    entity_id=uid_str,
-                    entity_label=label,
-                    changes=snap,
+                    f'Não é possível excluir {", ".join(blocked)} porque já possui ingressos vendidos.',
                 )
-            messages.success(request, 'Filme removido com sucesso!')
+            if removed:
+                messages.success(request, 'Filme removido com sucesso!')
         else:
             messages.error(request, f'Filme "{movie_name}" não encontrado.')
         return redirect('remover_filme')

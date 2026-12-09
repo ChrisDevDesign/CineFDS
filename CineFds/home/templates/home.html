@@ -4,7 +4,7 @@
 {% block title %}CineFDS — Filmes em cartaz{% endblock %}
 
 {% block start %}
-  {% if featured_movie and not active_category and not selected_date %}
+  {% if featured_movie and not active_category and not selected_date and not selected_format %}
     <section class="hero-section" aria-label="Filme em destaque">
       <div class="site-container hero-grid">
         <a href="{% url 'movie_detail' featured_movie.uid %}" class="hero-poster-frame">
@@ -37,7 +37,7 @@
               </svg>
               {{ featured_movie.rating }}/5
             </span>
-            <span class="poster-price">Inteira R$ {{ featured_movie.price }},00</span>
+            <span class="poster-price">A partir de R$ {{ featured_movie.price }},00</span>
           </div>
 
           {% if featured_movie.sinopse %}
@@ -46,36 +46,36 @@
 
           {% if featured_room_groups %}
             <div class="showtime-strip">
-              <span class="showtime-label">Sessões de hoje (clique no horário para reservar)</span>
+              <span class="showtime-label">Próximas sessões (clique no horário para reservar)</span>
               {% for group in featured_room_groups %}
                 <div class="session-room-row">
                   <span class="room-badge">{{ group.room.name }}</span>
                   <div class="showtime-list">
                     {% for sess in group.sessions %}
-                      <a
-                        href="{% url 'add-cart' featured_movie.uid %}?session_uid={{ sess.uid }}"
-                        class="showtime-pill"
-                        aria-label="Reservar {{ featured_movie.movie_name }}, {{ sess.date_label }} às {{ sess.time_label }}, {{ group.room.name }}"
-                      >{{ sess.time_label }}</a>
+                      <form method="post" action="{% url 'add-cart' featured_movie.uid %}" style="display:inline; margin:0;">
+                        {% csrf_token %}
+                        <input type="hidden" name="session_uid" value="{{ sess.uid }}">
+                        <button
+                          type="submit"
+                          class="showtime-pill"
+                          aria-label="Reservar {{ featured_movie.movie_name }}, {{ sess.date_label }} às {{ sess.time_label }}, {{ group.room.name }}"
+                        >{{ sess.time_label }}</button>
+                      </form>
                     {% endfor %}
                   </div>
                 </div>
               {% endfor %}
             </div>
-          {% elif featured_movie.showtimes %}
-            <div class="showtime-strip">
-              <span class="showtime-label">Sessões de hoje (clique no horário para reservar)</span>
-              <div class="showtime-list">
-                {% for slot in featured_movie.showtimes %}
-                  <a href="{% url 'add-cart' featured_movie.uid %}?showtime={{ slot|urlencode }}" class="showtime-pill">{{ slot }}</a>
-                {% endfor %}
-              </div>
-            </div>
           {% endif %}
 
           <div class="hero-actions">
             <a href="{% url 'movie_detail' featured_movie.uid %}" class="btn btn-primary btn-lg">Escolher sessão e ingressos</a>
-            <a href="{% url 'add-cart' featured_movie.uid %}" class="btn btn-secondary btn-lg">Compra rápida (1 inteira)</a>
+            {% if featured_room_groups %}
+              <form method="post" action="{% url 'add-cart' featured_movie.uid %}" style="display:inline; margin:0;">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-secondary btn-lg">Compra rápida (1 inteira)</button>
+              </form>
+            {% endif %}
           </div>
         </div>
       </div>
@@ -85,7 +85,7 @@
   <section class="site-container section-block" id="programacao">
     <div class="section-header">
       <div>
-        {% if active_category or selected_date or not featured_movie %}
+        {% if active_category or selected_date or selected_format or not featured_movie %}
           <h1 class="section-title">
             {% if active_category %}
               Em cartaz: {{ active_category.category_name }}
@@ -98,7 +98,7 @@
         {% endif %}
         <p class="section-sub tabular">
           {{ movies|length }} {% if movies|length == 1 %}filme disponível{% else %}filmes disponíveis{% endif %} para reserva
-          {% if selected_date %}em {{ selected_date|date:"d/m" }}{% else %}hoje{% endif %}
+          {% if selected_date %}em {{ selected_date|date:"d/m" }}{% else %}nas próximas sessões{% endif %}
         </p>
       </div>
 
@@ -106,13 +106,13 @@
         {% if date_choices %}
           <nav class="filter-bar date-filter-bar" aria-label="Filtrar programação por data">
             <a
-              href="{% url 'home' %}{% if active_category %}?categoria={{ active_category.uid }}{% endif %}#programacao"
+              href="{% url 'home' %}?{% if active_category %}categoria={{ active_category.uid }}&{% endif %}{% if selected_format %}formato={{ selected_format }}{% endif %}#programacao"
               class="filter-chip {% if not selected_date %}is-active{% endif %}"
               {% if not selected_date %}aria-current="true"{% endif %}
             >Todas as datas</a>
             {% for d in date_choices %}
               <a
-                href="{% url 'home' %}?data={{ d.iso }}{% if active_category %}&categoria={{ active_category.uid }}{% endif %}#programacao"
+                href="{% url 'home' %}?data={{ d.iso }}{% if active_category %}&categoria={{ active_category.uid }}{% endif %}{% if selected_format %}&formato={{ selected_format }}{% endif %}#programacao"
                 class="filter-chip {% if d.active %}is-active{% endif %}"
                 {% if d.active %}aria-current="true"{% endif %}
               >{{ d.label }}</a>
@@ -120,16 +120,33 @@
           </nav>
         {% endif %}
 
+        {% if format_choices %}
+          <nav class="filter-bar date-filter-bar" aria-label="Filtrar por formato de sala">
+            <a
+              href="{% url 'home' %}?{% if active_category %}categoria={{ active_category.uid }}&{% endif %}{% if selected_date %}data={{ selected_date|date:'Y-m-d' }}{% endif %}#programacao"
+              class="filter-chip {% if not selected_format %}is-active{% endif %}"
+              {% if not selected_format %}aria-current="true"{% endif %}
+            >Todos os formatos</a>
+            {% for fmt in format_choices %}
+              <a
+                href="{% url 'home' %}?formato={{ fmt.code }}{% if active_category %}&categoria={{ active_category.uid }}{% endif %}{% if selected_date %}&data={{ selected_date|date:'Y-m-d' }}{% endif %}#programacao"
+                class="filter-chip {% if fmt.active %}is-active{% endif %}"
+                {% if fmt.active %}aria-current="true"{% endif %}
+              >{{ fmt.label }}</a>
+            {% endfor %}
+          </nav>
+        {% endif %}
+
         {% if categories %}
           <nav class="filter-bar" aria-label="Filtrar por gênero">
             <a
-              href="{% url 'home' %}{% if selected_date %}?data={{ selected_date|date:'Y-m-d' }}{% endif %}#programacao"
+              href="{% url 'home' %}?{% if selected_date %}data={{ selected_date|date:'Y-m-d' }}&{% endif %}{% if selected_format %}formato={{ selected_format }}{% endif %}#programacao"
               class="filter-chip {% if not active_category %}is-active{% endif %}"
               {% if not active_category %}aria-current="true"{% endif %}
-            >Todos</a>
+            >Todos os gêneros</a>
             {% for cat in categories %}
               <a
-                href="{% url 'home' %}?categoria={{ cat.uid }}{% if selected_date %}&data={{ selected_date|date:'Y-m-d' }}{% endif %}#programacao"
+                href="{% url 'home' %}?categoria={{ cat.uid }}{% if selected_date %}&data={{ selected_date|date:'Y-m-d' }}{% endif %}{% if selected_format %}&formato={{ selected_format }}{% endif %}#programacao"
                 class="filter-chip {% if active_category and active_category.uid == cat.uid %}is-active{% endif %}"
                 {% if active_category and active_category.uid == cat.uid %}aria-current="true"{% endif %}
               >
@@ -170,30 +187,43 @@
 
               <div class="poster-meta">
                 <span>{{ movie.category.category_name }} · {{ movie.get_duration_display }}</span>
-                <span class="poster-price">R$ {{ movie.price }},00</span>
+                <span class="poster-price">
+                  {% if movie.display_sessions %}
+                    R$ {{ movie.display_sessions.0.effective_price|floatformat:2 }}
+                  {% else %}
+                    R$ {{ movie.price }},00
+                  {% endif %}
+                </span>
               </div>
 
               {% if movie.display_sessions %}
                 <div class="poster-showtimes" aria-label="Horários de {{ movie.movie_name }}">
-                  {% for sess in movie.display_sessions|slice:":4" %}
-                    <a
-                      href="{% url 'add-cart' movie.uid %}?session_uid={{ sess.uid }}"
-                      class="showtime-pill"
-                      aria-label="Reservar {{ movie.movie_name }}, {{ sess.date_label }} às {{ sess.time_label }}, {{ sess.room.name }}"
-                    >{{ sess.time_label }}</a>
-                  {% endfor %}
-                </div>
-              {% elif movie.showtimes %}
-                <div class="poster-showtimes" aria-label="Horários de {{ movie.movie_name }}">
-                  {% for slot in movie.showtimes %}
-                    <a href="{% url 'add-cart' movie.uid %}?showtime={{ slot|urlencode }}" class="showtime-pill">{{ slot }}</a>
+                  <span class="room-badge" style="font-size:0.74rem; padding:0.15rem 0.45rem;">{{ movie.display_sessions.0.room.get_room_type_display }}</span>
+                  {% for sess in movie.display_sessions|slice:":3" %}
+                    <form method="post" action="{% url 'add-cart' movie.uid %}" style="display:inline; margin:0;">
+                      {% csrf_token %}
+                      <input type="hidden" name="session_uid" value="{{ sess.uid }}">
+                      <button
+                        type="submit"
+                        class="showtime-pill"
+                        aria-label="Reservar {{ movie.movie_name }}, {{ sess.date_label }} às {{ sess.time_label }}, {{ sess.room.name }}"
+                      >{{ sess.time_label }}</button>
+                    </form>
                   {% endfor %}
                 </div>
               {% endif %}
 
               <div class="poster-actions">
                 <a href="{% url 'movie_detail' movie.uid %}" class="btn btn-secondary btn-sm" style="flex:1;">Ver sessões</a>
-                <a href="{% url 'add-cart' movie.uid %}" class="btn btn-primary btn-sm" style="flex:1;" data-testid="buy-movie-btn">Comprar</a>
+                {% if movie.display_sessions %}
+                  <form method="post" action="{% url 'add-cart' movie.uid %}" style="flex:1; display:flex; margin:0;">
+                    {% csrf_token %}
+                    <input type="hidden" name="session_uid" value="{{ movie.display_sessions.0.uid }}">
+                    <button type="submit" class="btn btn-primary btn-sm btn-full" data-testid="buy-movie-btn">Comprar</button>
+                  </form>
+                {% else %}
+                  <a href="{% url 'movie_detail' movie.uid %}" class="btn btn-primary btn-sm" style="flex:1;" data-testid="buy-movie-btn">Detalhes</a>
+                {% endif %}
               </div>
             </div>
           </article>
@@ -204,9 +234,9 @@
         <h2>Nenhum filme encontrado para este filtro</h2>
         <p>
           {% if active_category %}
-            Não há sessões cadastradas em "{{ active_category.category_name }}". Veja toda a programação disponível.
+            Não há sessões futuras em "{{ active_category.category_name }}". Veja toda a programação disponível.
           {% else %}
-            A programação ainda não possui sessões cadastradas para os filtros selecionados.
+            A programação não possui sessões futuras para os filtros selecionados.
           {% endif %}
         </p>
         <a href="{% url 'home' %}" class="btn btn-primary">Ver todos os filmes</a>
@@ -215,31 +245,41 @@
   </section>
 
   {% if comidas %}
-    <section class="site-container section-block" aria-label="Bomboniere">
+    <section class="site-container section-block" id="bomboniere" aria-label="Bomboniere">
       <div class="section-header">
         <div>
-          <h2 class="section-title">Bomboniere</h2>
-          <p class="section-sub">Adicione combos e pipoca na etapa de escolha de assentos</p>
+          <h2 class="section-title">Bomboniere CineFDS</h2>
+          <p class="section-sub">Combos, pipocas artesanais, salgados e bebidas disponíveis na etapa de assentos</p>
         </div>
+        <span class="room-badge tabular">{{ comidas|length }} opções fresquinhas</span>
       </div>
 
-      <div class="bomboniere-grid">
+      <div class="bomboniere-grid bomboniere-grid-rich">
         {% for comida in comidas %}
-          <div class="snack-row">
-            <div class="snack-thumb">
-              {% if comida.imagem %}
-                <img src="{{ comida.imagem.url }}" alt="{{ comida.nome }}" width="68" height="68" loading="lazy" data-img-fallback="hide">
+          <article class="snack-card-rich">
+            <div class="snack-thumb-rich">
+              {% if comida.image_url %}
+                <img src="{{ comida.image_url }}" alt="{{ comida.nome }}" width="96" height="96" loading="lazy" data-img-fallback="hide">
               {% else %}
-                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+                <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
                   <path d="M18 8h1a4 4 0 0 1 0 8h-1M2 8h16v9a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V8zM6 1v3M10 1v3M14 1v3"/>
                 </svg>
               {% endif %}
             </div>
             <div class="snack-info">
-              <div class="snack-name">{{ comida.nome }}</div>
+              <div class="snack-meta-top">
+                <span class="snack-cat-tag">{{ comida.get_categoria_display }}</span>
+                {% if comida.destaque %}
+                  <span class="snack-badge-highlight">{{ comida.destaque }}</span>
+                {% endif %}
+              </div>
+              <h3 class="snack-name">{{ comida.nome }}</h3>
+              {% if comida.descricao %}
+                <p class="snack-desc">{{ comida.descricao }}</p>
+              {% endif %}
               <div class="snack-price">R$ {{ comida.preco|floatformat:2 }}</div>
             </div>
-          </div>
+          </article>
         {% endfor %}
       </div>
     </section>

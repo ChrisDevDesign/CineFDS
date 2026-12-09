@@ -47,7 +47,7 @@
           {% if order.room_name_snapshot %}
             <div>
               <div class="ticket-fact-label">Sala</div>
-              <div class="ticket-fact-value">{{ order.room_name_snapshot }}</div>
+              <div class="ticket-fact-value">{{ order.room_name_snapshot }}{% if order.room_type_snapshot %} · {{ order.room_type_snapshot }}{% endif %}</div>
             </div>
           {% endif %}
           <div>
@@ -76,6 +76,12 @@
             <div style="grid-column: 1 / -1;">
               <div class="ticket-fact-label">Bomboniere</div>
               <div class="ticket-fact-value">{{ order.foods_summary }}</div>
+            </div>
+          {% endif %}
+          {% if order.coupon_code and order.discount_amount > 0 %}
+            <div style="grid-column: 1 / -1;">
+              <div class="ticket-fact-label">Cupom aplicado</div>
+              <div class="ticket-fact-value tabular">{{ order.coupon_code }} (− R$ {{ order.discount_amount|floatformat:2 }})</div>
             </div>
           {% endif %}
         </div>

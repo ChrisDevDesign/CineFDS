@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 import re
 import threading
+from unittest.mock import patch
 import uuid
 
 from django.contrib.auth.models import User
@@ -22,6 +23,7 @@ from .models import (
     CartFoodItem,
     CartItems,
     Comida,
+    Coupon,
     Movie,
     MovieCategory,
     Order,
@@ -32,6 +34,7 @@ from .models import (
 )
 from .ratelimit import get_client_ip
 from .services.reservations import (
+    HoldLimitError,
     SeatConflictError,
     SessionInactiveError,
     acquire_seat_holds,
@@ -88,6 +91,20 @@ class CineFDSAuditTests(TestCase):
         self.comida = Comida.objects.create(
             nome='Pipoca Grande',
             preco=Decimal('19.90'),
+        )
+        self.default_room = get_default_room()
+        tomorrow = timezone.localdate() + timedelta(days=1)
+        self.sess_18 = Session.objects.create(
+            movie=self.movie,
+            room=self.default_room,
+            session_date=tomorrow,
+            start_time=time(18, 0),
+        )
+        self.sess_2030 = Session.objects.create(
+            movie=self.movie,
+            room=self.default_room,
+            session_date=tomorrow,
+            start_time=time(20, 30),
         )
 
     def test_public_pages_render(self):
@@ -186,7 +203,7 @@ class CineFDSAuditTests(TestCase):
         item = CartItems.objects.get(cart__user=self.user)
 
         self.client.force_login(self.other_user)
-        resp_idor = self.client.get(reverse('remove_cart', args=[item.uid]))
+        resp_idor = self.client.post(reverse('remove_cart', args=[item.uid]))
         self.assertEqual(resp_idor.status_code, 404)
         self.assertTrue(CartItems.objects.filter(uid=item.uid).exists())
 
@@ -514,7 +531,7 @@ class Phase2SeatHoldAndIdempotencyTests(TestCase):
         self.session = Session.objects.create(
             movie=self.movie,
             room=self.room,
-            session_date=timezone.localdate(),
+            session_date=timezone.localdate() + timedelta(days=1),
             start_time=time(19, 0),
         )
 
@@ -635,7 +652,7 @@ class Phase2ConcurrencyTests(TransactionTestCase):
         self.session = Session.objects.create(
             movie=self.movie,
             room=self.room,
-            session_date=timezone.localdate(),
+            session_date=timezone.localdate() + timedelta(days=1),
             start_time=time(20, 0),
         )
 
@@ -721,9 +738,10 @@ class Phase2SecurityRateLimitAndCSPTests(TestCase):
         self.assertIn('Retry-After', r_429)
 
         rf = RequestFactory()
-        req = rf.get('/', REMOTE_ADDR='10.0.0.1', HTTP_X_FORWARDED_FOR='203.0.113.9, 10.0.0.1')
+        req = rf.get('/', REMOTE_ADDR='10.0.0.1', HTTP_X_FORWARDED_FOR='198.51.100.77, 203.0.113.9')
         self.assertEqual(get_client_ip(req), '10.0.0.1')
-        with override_settings(RATELIMIT_TRUST_X_FORWARDED_FOR=True):
+        # A3: Com 1 proxy confiável, extrai da direita para a esquerda (ignora IP forjado na esquerda)
+        with override_settings(RATELIMIT_TRUST_X_FORWARDED_FOR=True, RATELIMIT_TRUSTED_PROXY_COUNT=1):
             self.assertEqual(get_client_ip(req), '203.0.113.9')
 
     def test_security_headers_csp_and_zero_inline_scripts_scan(self):
@@ -737,11 +755,12 @@ class Phase2SecurityRateLimitAndCSPTests(TestCase):
         self.assertIn('camera=()', resp.get('Permissions-Policy', ''))
         self.assertEqual(resp.get('Referrer-Policy'), 'strict-origin-when-cross-origin')
 
-        # /api/docs/ permite Swagger CDN sem unsafe-inline em script-src
+        # M7: /api/docs/ serve Swagger localmente com script-src 'self' (sem CDN externo)
         docs_resp = self.client.get(reverse('api_docs'))
         self.assertEqual(docs_resp.status_code, 200)
         docs_csp = docs_resp.get('Content-Security-Policy', '')
-        self.assertIn('https://cdn.jsdelivr.net', docs_csp)
+        self.assertIn("script-src 'self'", docs_csp)
+        self.assertNotIn('cdn.jsdelivr.net', docs_csp)
         self.assertNotIn("script-src 'self' 'unsafe-inline'", docs_csp)
 
         # /admin/ é isento da CSP da aplicação
@@ -922,7 +941,10 @@ class Phase2TicketsPortariaAndAuditTests(TestCase):
         cat_terror = MovieCategory.objects.get(category_name='Terror')
         self.client.post(reverse('remover_genero'), {'genero_uid': str(cat_terror.uid)})
 
-        self.client.post(reverse('adicionar_comida'), {'nome': 'Nachos', 'preco': '24.50'})
+        self.client.post(
+            reverse('adicionar_comida'),
+            {'nome': 'Nachos', 'categoria': 'salgados', 'preco': '24.50'},
+        )
         comida = Comida.objects.get(nome='Nachos')
         self.client.post(reverse('remover_comida'), {'comida': str(comida.id)})
 
@@ -957,7 +979,7 @@ class Phase2RestApiAndOpenApiTests(TestCase):
         self.session = Session.objects.create(
             movie=self.movie,
             room=self.room,
-            session_date=timezone.localdate(),
+            session_date=timezone.localdate() + timedelta(days=1),
             start_time=time(17, 30),
         )
         self.order_a = Order.objects.create(
@@ -989,7 +1011,7 @@ class Phase2RestApiAndOpenApiTests(TestCase):
             {
                 'q': 'Garça',
                 'categoria': 'Animação',
-                'data': timezone.localdate().isoformat(),
+                'data': (timezone.localdate() + timedelta(days=1)).isoformat(),
                 'ordering': 'price',
                 'page': '1',
                 'page_size': '10',
@@ -1104,7 +1126,7 @@ class Phase2AuthAndFlowEdgeTests(TestCase):
         self.assertTrue(User.objects.filter(username='novo_cliente').exists())
         self.assertTrue(resp.wsgi_request.user.is_authenticated)
 
-        resp_logout = self.client.get(reverse('logout'), follow=True)
+        resp_logout = self.client.post(reverse('logout'), follow=True)
         self.assertEqual(resp_logout.status_code, 200)
         self.assertFalse(resp_logout.wsgi_request.user.is_authenticated)
 
@@ -1133,13 +1155,14 @@ class Phase2AuthAndFlowEdgeTests(TestCase):
         self.assertRedirects(self.client.get(reverse('register')), reverse('home'))
         self.client.logout()
 
-        # Password spraying (20 tentativas com usernames diferentes no mesmo IP -> 21a dá 429)
+        # Password spraying (20 tentativas falhas com usernames diferentes no mesmo IP -> 21a dá 429)
         cache.clear()
-        for idx in range(20):
-            r = self.client.post(reverse('login'), {'username': f'spray_{idx}', 'password': 'wrong'})
-            self.assertEqual(r.status_code, 200)
-        r_spray_429 = self.client.post(reverse('login'), {'username': 'spray_final', 'password': 'wrong'})
-        self.assertEqual(r_spray_429.status_code, 429)
+        with patch('home.ratelimit.time.time', return_value=1700000100.0):
+            for idx in range(20):
+                r = self.client.post(reverse('login'), {'username': f'spray_{idx}', 'password': 'wrong'})
+                self.assertEqual(r.status_code, 200)
+            r_spray_429 = self.client.post(reverse('login'), {'username': 'spray_final', 'password': 'wrong'})
+            self.assertEqual(r_spray_429.status_code, 429)
 
     def test_scheduling_helpers_and_room_overflow(self):
         cat = MovieCategory.objects.create(category_name='Aventura')
@@ -1178,7 +1201,7 @@ class Phase2AuthAndFlowEdgeTests(TestCase):
         movie.horario1 = None
         movie.horario2 = None
         movie.save()
-        sync_movie_legacy_showtimes(movie)
+        sync_movie_legacy_showtimes(movie, prune_missing=True)
         s0.refresh_from_db()
         self.assertFalse(s0.is_active)
         self.assertEqual(Session.objects.filter(movie=movie).count(), 1)
@@ -1195,7 +1218,7 @@ class Phase2AuthAndFlowEdgeTests(TestCase):
         extra_room = get_available_room(today, time(23, 0))
         self.assertTrue(extra_room.slug.startswith('sala-'))
 
-        # resolve_session com horario inválido e sem sessões ativas
+        # resolve_session com horario inexistente retorna None mesmo com ensure=True (C1)
         movie_b = Movie.objects.create(
             category=cat,
             movie_name='Sem Sessão',
@@ -1203,7 +1226,8 @@ class Phase2AuthAndFlowEdgeTests(TestCase):
             images='https://example.com/ss.jpg',
             horario1=time(15, 0),
         )
-        resolved = resolve_session(movie_b, showtime_str='invalido', ensure=True)
+        self.assertIsNone(resolve_session(movie_b, showtime_str='invalido', ensure=True))
+        resolved = resolve_session(movie_b, showtime_str='15:00', ensure=True)
         self.assertIsNotNone(resolved)
         self.assertEqual(resolved.time_label, '15:00')
 
@@ -1227,8 +1251,10 @@ class Phase2AuthAndFlowEdgeTests(TestCase):
             horario1=time(21, 0),
         )
         rm = get_default_room()
-        s1 = Session.objects.create(movie=m1, room=rm, session_date=timezone.localdate(), start_time=time(17, 0))
-        s2 = Session.objects.create(movie=m1, room=rm, session_date=timezone.localdate(), start_time=time(19, 0))
+        tomorrow = timezone.localdate() + timedelta(days=1)
+        s1 = Session.objects.create(movie=m1, room=rm, session_date=tomorrow, start_time=time(17, 0))
+        s2 = Session.objects.create(movie=m1, room=rm, session_date=tomorrow, start_time=time(19, 0))
+        s3 = Session.objects.create(movie=m2, room=rm, session_date=tomorrow, start_time=time(21, 0))
 
         self.client.force_login(u1)
 
@@ -1243,15 +1269,15 @@ class Phase2AuthAndFlowEdgeTests(TestCase):
         )
         self.assertRedirects(r_zero, reverse('movie_detail', args=[m1.uid]))
 
-        # add_cart via GET (legado) com ticket_type inválido normaliza para inteira
-        self.client.get(reverse('add-cart', args=[m1.uid]), {'session_uid': str(s1.uid), 'ticket_type': 'xyz'})
-        # Segundo GET no mesmo item incrementa quantidade
-        self.client.get(reverse('add-cart', args=[m1.uid]), {'session_uid': str(s1.uid), 'ticket_type': 'inteira'})
+        # add_cart via POST com ticket_type inválido normaliza para inteira
+        self.client.post(reverse('add-cart', args=[m1.uid]), {'session_uid': str(s1.uid), 'ticket_type': 'xyz'})
+        # Segundo POST no mesmo item incrementa quantidade
+        self.client.post(reverse('add-cart', args=[m1.uid]), {'session_uid': str(s1.uid), 'ticket_type': 'inteira'})
         item = CartItems.objects.get(cart__user=u1)
         self.assertEqual(item.quantity, 2)
 
-        # update_cart_item via GET redireciona; set_showtime troca sessão
-        self.assertRedirects(self.client.get(reverse('update_cart_item', args=[item.uid])), reverse('cart'))
+        # update_cart_item via GET retorna 405; set_showtime troca sessão
+        self.assertEqual(self.client.get(reverse('update_cart_item', args=[item.uid])).status_code, 405)
         self.client.post(
             reverse('update_cart_item', args=[item.uid]),
             {'action': 'set_showtime', 'session_uid': str(s2.uid)},
@@ -1275,7 +1301,7 @@ class Phase2AuthAndFlowEdgeTests(TestCase):
         # Troca de filme limpa carrinho anterior
         self.client.post(
             reverse('add-cart', args=[m2.uid]),
-            {'showtime': '21:00', 'inteira_qty': 1, 'meia_qty': 0},
+            {'session_uid': str(s3.uid), 'inteira_qty': 1, 'meia_qty': 0},
         )
         self.assertEqual(CartItems.objects.filter(cart__user=u1).count(), 1)
         cur_item = CartItems.objects.get(cart__user=u1)
@@ -1311,16 +1337,16 @@ class Phase2AuthAndFlowEdgeTests(TestCase):
         )
         self.assertContains(r_pay_inv, 'forma de pagamento válida')
 
-        # Decrementa até remover e remove_cart_item próprio
+        # Decrementa até remover e remove_cart_item próprio via POST
         self.client.post(reverse('update_cart_item', args=[cur_item.uid]), {'action': 'dec'})
         self.assertFalse(CartItems.objects.filter(uid=cur_item.uid).exists())
 
         self.client.post(
             reverse('add-cart', args=[m2.uid]),
-            {'showtime': '21:00', 'inteira_qty': 1, 'meia_qty': 0},
+            {'session_uid': str(s3.uid), 'inteira_qty': 1, 'meia_qty': 0},
         )
         it2 = CartItems.objects.get(cart__user=u1)
-        self.client.get(reverse('remove_cart', args=[it2.uid]))
+        self.client.post(reverse('remove_cart', args=[it2.uid]))
         self.assertFalse(CartItems.objects.filter(uid=it2.uid).exists())
 
     def test_public_filters_search_rating_and_pag_fim_with_order(self):
@@ -1438,7 +1464,12 @@ class Phase2AuthAndFlowEdgeTests(TestCase):
         m2 = Movie.objects.create(category=cat, movie_name='Filme B', price=25, images='https://example.com/b.jpg')
         m3 = Movie.objects.create(category=cat, movie_name='Filme C', price=30, images='https://example.com/c.jpg')
         rm = get_default_room()
-        sess = Session.objects.create(movie=m1, room=rm, session_date=timezone.localdate(), start_time=time(18, 0))
+        sess = Session.objects.create(
+            movie=m1,
+            room=rm,
+            session_date=timezone.localdate() + timedelta(days=1),
+            start_time=time(18, 0),
+        )
         ord_obj = Order.objects.create(
             user=u,
             movie=m1,
@@ -1519,4 +1550,306 @@ class Phase2AuthAndFlowEdgeTests(TestCase):
                 self.assertIn('Retry-After', rr)
                 break
         self.assertTrue(got_429)
+
+
+class Phase21HardeningAndEnrichmentTests(TestCase):
+    """Regressão completa dos achados do review Claude Opus 5.5 + Bomboniere + Bilheteria Completa."""
+
+    def setUp(self):
+        cache.clear()
+        self.addCleanup(cache.clear)
+        self.staff = User.objects.create_superuser('p21_staff', 'ps@c.local', 'StrongPass123')
+        self.user = User.objects.create_user('p21_user', 'pu@c.local', 'StrongPass123')
+        self.cat = MovieCategory.objects.create(category_name='Épico')
+        self.movie = Movie.objects.create(
+            category=self.cat,
+            movie_name='Gladiador',
+            price=34,
+            images='https://example.com/glad.jpg',
+            rating=5,
+            sinopse='Sinopse inicial.',
+            duration_minutes=155,
+            horario1=time(19, 0),
+        )
+        self.room_std = get_default_room()
+        self.room_imax = Room.objects.create(
+            name='Sala IMAX P21', slug='sala-imax-p21', room_type='imax', rows=8, cols=12
+        )
+        self.tomorrow = timezone.localdate() + timedelta(days=1)
+        self.yesterday = timezone.localdate() - timedelta(days=1)
+        self.future_session = Session.objects.create(
+            movie=self.movie,
+            room=self.room_imax,
+            session_date=self.tomorrow,
+            start_time=time(20, 0),
+            price_override=Decimal('46.00'),
+        )
+        self.past_session = Session.objects.create(
+            movie=self.movie,
+            room=self.room_std,
+            session_date=self.yesterday,
+            start_time=time(19, 0),
+        )
+
+    def test_c1_m4_customer_cannot_create_sessions_and_mutating_routes_require_post(self):
+        self.client.force_login(self.user)
+        # M4: GET em add_cart, logout, remove_cart e apply_coupon retorna 405
+        self.assertEqual(self.client.get(reverse('add-cart', args=[self.movie.uid])).status_code, 405)
+        self.assertEqual(self.client.get(reverse('logout')).status_code, 405)
+        self.assertEqual(self.client.get(reverse('apply_coupon')).status_code, 405)
+
+        # C1: POST com horário arbitrário (03:17) nunca cria Session nem Room
+        before_sessions = Session.objects.count()
+        before_rooms = Room.objects.count()
+        resp = self.client.post(
+            reverse('add-cart', args=[self.movie.uid]),
+            {'showtime': '03:17', 'inteira_qty': 1},
+        )
+        self.assertRedirects(resp, reverse('movie_detail', args=[self.movie.uid]))
+        self.assertEqual(Session.objects.count(), before_sessions)
+        self.assertEqual(Room.objects.count(), before_rooms)
+
+    def test_c2_m1_past_sessions_not_sellable_and_checkout_revalidates_active_session(self):
+        self.client.force_login(self.user)
+        # C2: Tentar adicionar sessão de ontem é bloqueado
+        resp_past = self.client.post(
+            reverse('add-cart', args=[self.movie.uid]),
+            {'session_uid': str(self.past_session.uid), 'inteira_qty': 1},
+            follow=True,
+        )
+        self.assertContains(resp_past, 'indisponível')
+        self.assertEqual(CartItems.objects.filter(cart__user=self.user).count(), 0)
+
+        # API não expõe assentos de sessão passada
+        self.assertEqual(
+            self.client.get(reverse('api_session_seats', args=[self.past_session.uid])).status_code,
+            404,
+        )
+
+        # M1: Desativar sessão entre escolha_acento e POST /pagamento/ bloqueia finalização
+        self.client.post(
+            reverse('add-cart', args=[self.movie.uid]),
+            {'session_uid': str(self.future_session.uid), 'inteira_qty': 1},
+        )
+        self.client.post(reverse('escolha_acento'), {'selected_seats': 'C5'})
+        self.future_session.is_active = False
+        self.future_session.save(update_fields=['is_active'])
+
+        resp_pay = self.client.post(
+            reverse('payment'),
+            {'payment_method': 'pix', 'nome': 'Cliente M1'},
+        )
+        self.assertRedirects(resp_pay, reverse('cart'))
+        self.assertEqual(Order.objects.count(), 0)
+
+    def test_a1_m2_m3_edit_movie_preserves_sessions_overlap_blocked_and_movie_delete_protected(self):
+        self.client.force_login(self.staff)
+
+        # A1: Editar sinopse do filme NÃO apaga nem desativa sessão criada manualmente
+        manual_sess = Session.objects.create(
+            movie=self.movie,
+            room=self.room_std,
+            session_date=timezone.localdate(),
+            start_time=time(22, 30),
+        )
+        self.client.post(
+            reverse('editar_filme', args=[self.movie.uid]),
+            {
+                'category': str(self.cat.uid),
+                'movie_name': 'Gladiador',
+                'price': 34,
+                'images': 'https://example.com/glad.jpg',
+                'rating': 5,
+                'sinopse': 'Sinopse corrigida sem perder sessões.',
+                'duration_minutes': 155,
+                'horario1': '19:00',
+            },
+        )
+        manual_sess.refresh_from_db()
+        self.assertTrue(manual_sess.is_active)
+
+        # M2: Sessão sobreposta na mesma sala (20:30 conflita com 20:00 de 155 min) é rejeitada
+        resp_overlap = self.client.post(
+            reverse('gerenciar_sessoes'),
+            {
+                'movie': str(self.movie.uid),
+                'room': str(self.room_imax.uid),
+                'session_date': self.tomorrow.isoformat(),
+                'start_time': '20:30',
+            },
+        )
+        self.assertEqual(resp_overlap.status_code, 200)
+        self.assertContains(resp_overlap, 'Conflito na Sala IMAX P21')
+
+        # M3: Excluir filme com pedido pago é bloqueado e preserva Order + SeatReservation
+        order = Order.objects.create(
+            user=self.user,
+            movie=self.movie,
+            session=self.future_session,
+            movie_name_snapshot=self.movie.movie_name,
+            session_date_snapshot=self.tomorrow,
+            showtime='20:00',
+            seats_summary='D4',
+            payment_method='pix',
+            payer_name='Comprador M3',
+            total_amount=Decimal('46.00'),
+        )
+        SeatReservation.objects.create(
+            order=order, movie=self.movie, session=self.future_session, showtime='20:00', seat_code='D4'
+        )
+        resp_del = self.client.post(
+            reverse('remover_filme'), {'filme_uid': str(self.movie.uid)}, follow=True
+        )
+        self.assertContains(resp_del, 'possui ingressos vendidos')
+        self.assertTrue(Movie.objects.filter(uid=self.movie.uid).exists())
+        self.assertEqual(SeatReservation.objects.filter(order=order).count(), 1)
+
+    def test_a2_hold_dos_protection_strict_bool_and_headers(self):
+        self.client.force_login(self.user)
+        holds_url = reverse('api_session_holds', args=[self.future_session.uid])
+
+        # String "false" em replace_existing é rejeitada com 400 (não vira bool("false") == True)
+        r_bad_bool = self.client.post(
+            holds_url,
+            data=json.dumps({'seats': ['A1'], 'replace_existing': 'false'}),
+            content_type='application/json',
+        )
+        self.assertEqual(r_bad_bool.status_code, 400)
+
+        # A2: Teto global de 10 holds por usuário/sessão mesmo com replace_existing=False
+        r_first = self.client.post(
+            holds_url,
+            data=json.dumps({'seats': ['A1', 'A2', 'A3', 'A4', 'A5', 'A6'], 'replace_existing': False}),
+            content_type='application/json',
+        )
+        self.assertEqual(r_first.status_code, 201)
+
+        r_over = self.client.post(
+            holds_url,
+            data=json.dumps({'seats': ['B1', 'B2', 'B3', 'B4', 'B5'], 'replace_existing': False}),
+            content_type='application/json',
+        )
+        self.assertEqual(r_over.status_code, 409)
+        self.assertEqual(r_over.json()['error']['code'], 'HOLD_LIMIT_EXCEEDED')
+
+        # A2: Vida máxima absoluta do hold impede renovação infinita
+        SeatHold.objects.filter(session=self.future_session, user=self.user).update(
+            created_at=timezone.now() - timedelta(minutes=35)
+        )
+        with self.assertRaises(HoldLimitError):
+            acquire_seat_holds(self.future_session.uid, ['A1'], user=self.user)
+
+        # Headers Allow em 405 e WWW-Authenticate em 401
+        r_405 = self.client.get(holds_url)
+        self.assertEqual(r_405.status_code, 405)
+        self.assertIn('POST', r_405.get('Allow', ''))
+        self.client.logout()
+        r_401 = self.client.get(reverse('api_orders'))
+        self.assertEqual(r_401.status_code, 401)
+        self.assertEqual(r_401.get('WWW-Authenticate'), 'Session')
+
+    def test_a3_valid_logins_do_not_exhaust_ip_bucket_and_m5_portaria_expiry(self):
+        # A3: 22 logins válidos consecutivos no mesmo IP não disparam HTTP 429
+        for _ in range(22):
+            r = self.client.post(
+                reverse('login'), {'username': 'p21_user', 'password': 'StrongPass123'}
+            )
+            self.assertEqual(r.status_code, 302)
+            self.client.logout()
+
+        # M5: Portaria bloqueia ingresso de sessão passada (> 1 dia) e sessão cancelada
+        self.client.force_login(self.staff)
+        old_order = Order.objects.create(
+            user=self.user,
+            movie=self.movie,
+            session=self.past_session,
+            movie_name_snapshot=self.movie.movie_name,
+            session_date_snapshot=timezone.localdate() - timedelta(days=3),
+            showtime='19:00',
+            seats_summary='A1',
+            payment_method='pix',
+            payer_name='Antigo',
+            total_amount=Decimal('34.00'),
+        )
+        tok = build_ticket_token(old_order)
+        r_get_exp = self.client.get(reverse('validar_ingresso_token', args=[tok]))
+        self.assertEqual(r_get_exp.status_code, 400)
+        self.assertContains(r_get_exp, 'expirado', status_code=400)
+
+        r_post_exp = self.client.post(
+            reverse('validar_ingresso'), {'token': tok, 'action': 'checkin'}
+        )
+        self.assertEqual(r_post_exp.status_code, 400)
+
+    def test_bomboniere_images_complete_and_full_ticketing_with_clube_and_coupon(self):
+        # #39: Seed cria 8 itens de bomboniere com 100% de image_url preenchida e arquivo existente
+        call_command('seed_cinefds')
+        foods = list(Comida.objects.all())
+        self.assertGreaterEqual(len(foods), 8)
+        static_root = Path(__file__).resolve().parent / 'static'
+        for f in foods:
+            self.assertTrue(f.image_url, f'{f.nome} sem image_url')
+            if f.imagem_estatica:
+                self.assertTrue((static_root / f.imagem_estatica).exists(), f'Falta {f.imagem_estatica}')
+
+        # #40: Compra completa com Inteira + Meia + Clube CineFDS (-20%) + Cupom CINE10 (-10%) + IMAX
+        self.client.force_login(self.user)
+        # Preço IMAX = 46.00 -> Inteira 46 + Meia 23 + Clube 36.80 = 105.80
+        self.client.post(
+            reverse('add-cart', args=[self.movie.uid]),
+            {
+                'session_uid': str(self.future_session.uid),
+                'inteira_qty': 1,
+                'meia_qty': 1,
+                'clube_qty': 1,
+            },
+        )
+        cart = Cart.objects.get(user=self.user, is_paid=False)
+        self.assertEqual(cart.total_tickets, 3)
+        self.assertEqual(cart.tickets_subtotal, Decimal('105.80'))
+
+        # Aplica cupom CINE10 (10% off -> desconto 10.58 -> total 95.22)
+        r_coupon = self.client.post(
+            reverse('apply_coupon'), {'coupon_code': 'CINE10'}, follow=True
+        )
+        self.assertContains(r_coupon, 'CINE10')
+        cart.refresh_from_db()
+        self.assertEqual(cart.discount_amount, Decimal('10.58'))
+        self.assertEqual(cart.total_price, Decimal('95.22'))
+
+        # Cupom inválido não quebra
+        r_bad_c = self.client.post(
+            reverse('apply_coupon'), {'coupon_code': 'NAOEXISTE'}, follow=True
+        )
+        self.assertContains(r_bad_c, 'não encontrado')
+
+        # Assentos + erro de cartão não ecoa numero_cartao no HTML (#38)
+        self.client.post(reverse('escolha_acento'), {'selected_seats': 'E4,E5,E6'})
+        r_card_err = self.client.post(
+            reverse('payment'),
+            {
+                'payment_method': 'cartao',
+                'nome': 'Cliente Clube',
+                'cpf': '123',
+                'numero_cartao': '4111222233334444',
+                'endereco': '',
+            },
+        )
+        self.assertNotContains(r_card_err, '4111222233334444')
+
+        # Finaliza compra com Pix e confere desconto persistido no Order + pag_fim
+        r_ok = self.client.post(
+            reverse('payment'),
+            {'payment_method': 'pix', 'nome': 'Cliente Clube'},
+            follow=True,
+        )
+        self.assertEqual(r_ok.status_code, 200)
+        order = Order.objects.get(user=self.user)
+        self.assertEqual(order.coupon_code, 'CINE10')
+        self.assertEqual(order.discount_amount, Decimal('10.58'))
+        self.assertEqual(order.total_amount, Decimal('95.22'))
+        self.assertEqual(order.room_type_snapshot, 'IMAX')
+        self.assertContains(r_ok, 'CINE10')
+        self.assertContains(r_ok, 'Clube CineFDS')
+
 

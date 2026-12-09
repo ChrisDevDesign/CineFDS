@@ -17,10 +17,29 @@
           {{ form.nome.errors }}
         </div>
         <div class="field-group">
+          <label for="{{ form.categoria.id_for_label }}" class="field-label">{{ form.categoria.label }}</label>
+          {{ form.categoria }}
+          {{ form.categoria.errors }}
+        </div>
+      </div>
+
+      <div class="form-grid-2">
+        <div class="field-group">
           <label for="{{ form.preco.id_for_label }}" class="field-label">{{ form.preco.label }}</label>
           {{ form.preco }}
           {{ form.preco.errors }}
         </div>
+        <div class="field-group">
+          <label for="{{ form.destaque.id_for_label }}" class="field-label">{{ form.destaque.label }}</label>
+          {{ form.destaque }}
+          {{ form.destaque.errors }}
+        </div>
+      </div>
+
+      <div class="field-group">
+        <label for="{{ form.descricao.id_for_label }}" class="field-label">{{ form.descricao.label }}</label>
+        {{ form.descricao }}
+        {{ form.descricao.errors }}
       </div>
 
       <div class="field-group">
@@ -38,15 +57,28 @@
       <table class="data-table">
         <thead>
           <tr>
-            <th>Item</th>
-            <th>Preço</th>
-            <th>Ação</th>
+            <th scope="col">Foto</th>
+            <th scope="col">Item</th>
+            <th scope="col">Categoria</th>
+            <th scope="col">Preço</th>
+            <th scope="col">Ação</th>
           </tr>
         </thead>
         <tbody>
           {% for comida in comidas %}
             <tr>
-              <td style="font-weight:600;">{{ comida.nome }}</td>
+              <td>
+                {% if comida.image_url %}
+                  <img src="{{ comida.image_url }}" alt="{{ comida.nome }}" width="44" height="44" loading="lazy" style="border-radius:var(--radius-xs); object-fit:cover;">
+                {% else %}
+                  <span class="field-hint">—</span>
+                {% endif %}
+              </td>
+              <td>
+                <div style="font-weight:600;">{{ comida.nome }}</div>
+                {% if comida.descricao %}<div class="field-hint">{{ comida.descricao }}</div>{% endif %}
+              </td>
+              <td>{{ comida.get_categoria_display }}</td>
               <td class="tabular">R$ {{ comida.preco|floatformat:2 }}</td>
               <td>
                 <form method="post" action="{% url 'remover_comida' %}" data-confirm="Remover {{ comida.nome }} da bomboniere?">

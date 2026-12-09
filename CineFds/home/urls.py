@@ -10,6 +10,7 @@ urlpatterns = [
     path('filme/<uuid:movie_uid>/avaliar/', views.rate_movie, name='rate_movie'),
     path('search/', views.search_movies, name='search_movies'),
     path('cart/', views.cart, name='cart'),
+    path('cart/cupom/', views.apply_coupon, name='apply_coupon'),
     path('add_cart/<uuid:movie_uid>/', views.add_cart, name='add-cart'),
     path('add_cart/<uuid:movie_uid>', views.add_cart, name='add-cart-noslash'),
     path(

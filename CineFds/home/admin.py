@@ -5,6 +5,7 @@ from .models import (
     CartFoodItem,
     CartItems,
     Comida,
+    Coupon,
     Movie,
     MovieCategory,
     Order,
@@ -50,6 +51,7 @@ admin.site.register(Room)
 admin.site.register(Session)
 admin.site.register(SeatHold)
 admin.site.register(Comida)
+admin.site.register(Coupon)
 admin.site.register(Cart)
 admin.site.register(CartItems)
 admin.site.register(CartFoodItem)

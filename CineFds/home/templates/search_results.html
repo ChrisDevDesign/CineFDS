@@ -48,17 +48,21 @@
               <span class="poster-price">R$ {{ movie.price }},00</span>
             </div>
 
-            {% if movie.showtimes %}
+            {% if movie.sessions.all %}
               <div class="poster-showtimes">
-                {% for slot in movie.showtimes %}
-                  <a href="{% url 'add-cart' movie.uid %}?showtime={{ slot|urlencode }}" class="showtime-pill">{{ slot }}</a>
+                {% for sess in movie.sessions.all|slice:":4" %}
+                  <form method="post" action="{% url 'add-cart' movie.uid %}" style="display:inline; margin:0;">
+                    {% csrf_token %}
+                    <input type="hidden" name="session_uid" value="{{ sess.uid }}">
+                    <button type="submit" class="showtime-pill">{{ sess.time_label }}</button>
+                  </form>
                 {% endfor %}
               </div>
             {% endif %}
 
             <div class="poster-actions">
               <a href="{% url 'movie_detail' movie.uid %}" class="btn btn-secondary btn-sm" style="flex:1;">Ver sessões</a>
-              <a href="{% url 'add-cart' movie.uid %}" class="btn btn-primary btn-sm" style="flex:1;">Comprar</a>
+              <a href="{% url 'movie_detail' movie.uid %}" class="btn btn-primary btn-sm" style="flex:1;">Comprar</a>
             </div>
           </div>
         </article>

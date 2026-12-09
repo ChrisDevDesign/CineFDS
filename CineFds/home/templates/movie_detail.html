@@ -51,7 +51,10 @@
       {% endif %}
 
       <div class="booking-box">
-        <h2>Reservar ingressos</h2>
+        <div style="display:flex; flex-wrap:wrap; align-items:baseline; justify-content:space-between; gap:0.5rem;">
+          <h2>Reservar ingressos</h2>
+          <span class="field-hint">Cupons disponíveis no carrinho: <strong>CINE10</strong> e <strong>ESTREIA15</strong></span>
+        </div>
 
         {% if date_tabs %}
           <nav class="filter-bar date-filter-bar" aria-label="Datas com sessão disponível">
@@ -65,17 +68,22 @@
           </nav>
         {% endif %}
 
-        <form method="post" action="{% url 'add-cart' movie.uid %}" id="detail-booking-form">
-          {% csrf_token %}
+        {% if room_groups %}
+          <form method="post" action="{% url 'add-cart' movie.uid %}" id="detail-booking-form">
+            {% csrf_token %}
 
-          {% if room_groups %}
             <fieldset class="session-fieldset">
               <legend class="field-label">Escolha a sala e o horário</legend>
               {% for group in room_groups %}
                 <div class="room-group">
                   <div class="room-group-header">
-                    <span>{{ group.room.name }}</span>
-                    <span class="field-hint tabular">{{ group.room.capacity }} lugares</span>
+                    <span style="display:inline-flex; align-items:center; gap:0.5rem; flex-wrap:wrap;">
+                      <span>{{ group.room.name }}</span>
+                      <span class="room-badge">{{ group.room.get_room_type_display }}</span>
+                    </span>
+                    <span class="field-hint tabular">
+                      {{ group.room.capacity }} lugares · Inteira R$ {{ group.sessions.0.effective_price|floatformat:2 }}
+                    </span>
                   </div>
                   <div class="radio-pills">
                     {% for sess in group.sessions %}
@@ -93,59 +101,68 @@
                 </div>
               {% endfor %}
             </fieldset>
-          {% elif movie.showtimes %}
-            <fieldset class="session-fieldset">
-              <legend class="field-label">Escolha o horário da sessão</legend>
-              <div class="radio-pills">
-                {% for slot in movie.showtimes %}
-                  <label class="radio-pill">
-                    <input type="radio" name="showtime" value="{{ slot }}" {% if forloop.first %}checked{% endif %}>
-                    <span>{{ slot }}</span>
-                  </label>
-                {% endfor %}
-              </div>
-            </fieldset>
-          {% else %}
-            <input type="hidden" name="showtime" value="Sessão única">
-          {% endif %}
 
-          <div class="ticket-qty-grid">
-            <div class="qty-card">
-              <div>
-                <div style="font-weight:600;">Inteira</div>
-                <div class="field-hint tabular" id="display_unit_inteira">R$ {{ movie.price }},00</div>
+            <div class="ticket-qty-grid ticket-qty-grid-3">
+              <div class="qty-card">
+                <div>
+                  <div style="font-weight:600;">Inteira</div>
+                  <div class="field-hint tabular" id="display_unit_inteira">R$ {{ unit_price|floatformat:2 }}</div>
+                </div>
+                <div class="qty-control">
+                  <button type="button" class="qty-btn" data-target="inteira_qty" data-delta="-1" aria-label="Diminuir inteira">−</button>
+                  <span class="qty-value" id="display_inteira_qty">1</span>
+                  <input type="hidden" name="inteira_qty" id="inteira_qty" value="1">
+                  <button type="button" class="qty-btn" data-target="inteira_qty" data-delta="1" aria-label="Aumentar inteira">+</button>
+                </div>
               </div>
-              <div class="qty-control">
-                <button type="button" class="qty-btn" data-target="inteira_qty" data-delta="-1" aria-label="Diminuir inteira">−</button>
-                <span class="qty-value" id="display_inteira_qty">1</span>
-                <input type="hidden" name="inteira_qty" id="inteira_qty" value="1">
-                <button type="button" class="qty-btn" data-target="inteira_qty" data-delta="1" aria-label="Aumentar inteira">+</button>
+
+              <div class="qty-card">
+                <div>
+                  <div style="font-weight:600;">Meia-entrada</div>
+                  <div class="field-hint tabular" id="display_unit_meia">R$ {{ half_unit_price|floatformat:2 }}</div>
+                </div>
+                <div class="qty-control">
+                  <button type="button" class="qty-btn" data-target="meia_qty" data-delta="-1" aria-label="Diminuir meia-entrada">−</button>
+                  <span class="qty-value" id="display_meia_qty">0</span>
+                  <input type="hidden" name="meia_qty" id="meia_qty" value="0">
+                  <button type="button" class="qty-btn" data-target="meia_qty" data-delta="1" aria-label="Aumentar meia-entrada">+</button>
+                </div>
+              </div>
+
+              <div class="qty-card">
+                <div>
+                  <div style="font-weight:600;">Clube CineFDS <span class="snack-badge-highlight">-20%</span></div>
+                  <div class="field-hint tabular" id="display_unit_clube">R$ {{ club_unit_price|floatformat:2 }}</div>
+                </div>
+                <div class="qty-control">
+                  <button type="button" class="qty-btn" data-target="clube_qty" data-delta="-1" aria-label="Diminuir Clube CineFDS">−</button>
+                  <span class="qty-value" id="display_clube_qty">0</span>
+                  <input type="hidden" name="clube_qty" id="clube_qty" value="0">
+                  <button type="button" class="qty-btn" data-target="clube_qty" data-delta="1" aria-label="Aumentar Clube CineFDS">+</button>
+                </div>
               </div>
             </div>
 
-            <div class="qty-card">
-              <div>
-                <div style="font-weight:600;">Meia-entrada</div>
-                <div class="field-hint tabular" id="display_unit_meia">R$ {{ movie.half_price|floatformat:2 }}</div>
-              </div>
-              <div class="qty-control">
-                <button type="button" class="qty-btn" data-target="meia_qty" data-delta="-1" aria-label="Diminuir meia-entrada">−</button>
-                <span class="qty-value" id="display_meia_qty">0</span>
-                <input type="hidden" name="meia_qty" id="meia_qty" value="0">
-                <button type="button" class="qty-btn" data-target="meia_qty" data-delta="1" aria-label="Aumentar meia-entrada">+</button>
-              </div>
+            <details class="ticket-policy-note">
+              <summary>Regras de meia-entrada e Clube CineFDS</summary>
+              <p>A meia-entrada (Lei 12.933/2013) é válida para estudantes com CIE, idosos (60+), PCD e jovens de baixa renda mediante documento na portaria. O limite é de até 10 ingressos por compra.</p>
+            </details>
+
+            <div class="summary-total" style="margin-bottom:1rem;" aria-live="polite">
+              <span id="detail-ticket-count" class="field-hint tabular">1 ingresso selecionado</span>
+              <span id="detail-subtotal" class="summary-total-value">R$ {{ unit_price|floatformat:2 }}</span>
             </div>
-          </div>
 
-          <div class="summary-total" style="margin-bottom:1rem;" aria-live="polite">
-            <span id="detail-ticket-count" class="field-hint tabular">1 ingresso selecionado</span>
-            <span id="detail-subtotal" class="summary-total-value">R$ {{ movie.price }},00</span>
+            <button type="submit" class="btn btn-primary btn-lg btn-full" id="detail-submit-btn">
+              Continuar para o carrinho
+            </button>
+          </form>
+        {% else %}
+          <div class="empty-state" style="padding:1.75rem 1rem;">
+            <p>Não há sessões futuras agendadas para este filme no momento.</p>
+            <a href="{% url 'home' %}" class="btn btn-secondary btn-sm">Explorar outros filmes</a>
           </div>
-
-          <button type="submit" class="btn btn-primary btn-lg btn-full" id="detail-submit-btn">
-            Continuar para o carrinho
-          </button>
-        </form>
+        {% endif %}
       </div>
 
       <div class="rating-box">

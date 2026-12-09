@@ -1,7 +1,9 @@
 from pathlib import Path
 import os
+import sys
 from dotenv import load_dotenv
 from django.contrib.messages import constants as messages
+from django.core.exceptions import ImproperlyConfigured
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
@@ -9,11 +11,29 @@ env_path = BASE_DIR / '.env'
 if env_path.exists():
     load_dotenv(env_path)
 
-TARGET_ENV = (os.getenv('TARGET_ENV') or 'dev').strip()
+_LOCAL_CLI_COMMANDS = {
+    'runserver',
+    'test',
+    'migrate',
+    'makemigrations',
+    'check',
+    'shell',
+    'seed_cinefds',
+    'cleanup_expired_holds',
+    'collectstatic',
+    'createsuperuser',
+}
+_IS_LOCAL_CLI = any(cmd in sys.argv for cmd in _LOCAL_CLI_COMMANDS)
+
+_raw_env = (os.getenv('TARGET_ENV') or '').strip()
+if not _raw_env:
+    TARGET_ENV = 'dev' if _IS_LOCAL_CLI else 'prod'
+else:
+    TARGET_ENV = _raw_env
 NOT_PROD = not TARGET_ENV.lower().startswith('prod')
 
 if NOT_PROD:
-    DEBUG = True
+    DEBUG = os.getenv('DEBUG', '1').lower() in ['true', 't', '1']
     SECRET_KEY = os.getenv(
         'SECRET_KEY',
         'django-insecure-cinefds-local-dev-key-change-in-production',
@@ -31,8 +51,12 @@ if NOT_PROD:
         }
     }
 else:
-    SECRET_KEY = os.getenv('SECRET_KEY')
-    DEBUG = os.getenv('DEBUG', '0').lower() in ['true', 't', '1']
+    SECRET_KEY = (os.getenv('SECRET_KEY') or '').strip()
+    if not SECRET_KEY or SECRET_KEY.startswith('django-insecure-'):
+        raise ImproperlyConfigured(
+            'SECRET_KEY forte e obrigatória quando TARGET_ENV=prod.'
+        )
+    DEBUG = False
     ALLOWED_HOSTS = [
         host.strip()
         for host in os.getenv('ALLOWED_HOSTS', '').split()
@@ -43,13 +67,10 @@ else:
         for origin in os.getenv('CSRF_TRUSTED_ORIGINS', '').split()
         if origin.strip()
     ]
-    SECURE_SSL_REDIRECT = os.getenv('SECURE_SSL_REDIRECT', '0').lower() in ['true', 't', '1']
-
-    if SECURE_SSL_REDIRECT:
-        SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
-        SECURE_HSTS_SECONDS = int(os.getenv('SECURE_HSTS_SECONDS', '31536000'))
-        SECURE_HSTS_INCLUDE_SUBDOMAINS = True
-
+    SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+    SECURE_SSL_REDIRECT = os.getenv('SECURE_SSL_REDIRECT', '1').lower() in ['true', 't', '1']
+    SECURE_HSTS_SECONDS = int(os.getenv('SECURE_HSTS_SECONDS', '31536000'))
+    SECURE_HSTS_INCLUDE_SUBDOMAINS = True
     SESSION_COOKIE_SECURE = True
     CSRF_COOKIE_SECURE = True
 
@@ -72,6 +93,10 @@ if REDIS_URL:
             'LOCATION': REDIS_URL,
         }
     }
+elif not NOT_PROD and os.getenv('ALLOW_LOCMEM_CACHE', '0') != '1':
+    raise ImproperlyConfigured(
+        'REDIS_URL é obrigatório em produção para rate limiting consistente entre workers.'
+    )
 else:
     CACHES = {
         'default': {
@@ -80,12 +105,16 @@ else:
         }
     }
 
-# Configurações de domínio e segurança da Fase 2
+# Configurações de domínio e segurança da Fase 2 / 2.1
 SEAT_HOLD_TTL_SECONDS = int(os.getenv('SEAT_HOLD_TTL_SECONDS', '600'))
+SEAT_HOLD_MAX_PER_USER = int(os.getenv('SEAT_HOLD_MAX_PER_USER', '10'))
+SEAT_HOLD_MAX_LIFETIME_SECONDS = int(os.getenv('SEAT_HOLD_MAX_LIFETIME_SECONDS', '1800'))
 RATELIMIT_TRUST_X_FORWARDED_FOR = (
     os.getenv('RATELIMIT_TRUST_X_FORWARDED_FOR', '0').lower() in ['true', 't', '1']
 )
-TICKET_TOKEN_MAX_AGE = None  # Válido enquanto o pedido existir; auditável via TimestampSigner
+RATELIMIT_TRUSTED_PROXY_COUNT = int(os.getenv('RATELIMIT_TRUSTED_PROXY_COUNT', '1'))
+TICKET_TOKEN_MAX_AGE = int(os.getenv('TICKET_TOKEN_MAX_AGE', str(60 * 60 * 24 * 30)))
+CSRF_FAILURE_VIEW = 'home.api.errors.csrf_failure_view'
 
 # Hardening de headers e cookies
 SECURE_CONTENT_TYPE_NOSNIFF = True
@@ -96,6 +125,7 @@ SESSION_COOKIE_SAMESITE = 'Lax'
 CSRF_COOKIE_SAMESITE = 'Lax'
 
 INSTALLED_APPS = [
+    'whitenoise.runserver_nostatic',
     'django.contrib.admin',
     'django.contrib.auth',
     'django.contrib.contenttypes',
@@ -103,7 +133,6 @@ INSTALLED_APPS = [
     'django.contrib.messages',
     'django.contrib.staticfiles',
     'home',
-    'whitenoise.runserver_nostatic',
 ]
 
 MIDDLEWARE = [

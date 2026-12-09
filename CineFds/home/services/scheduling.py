@@ -1,8 +1,21 @@
 from datetime import datetime
 
+from django.db.models import Q
 from django.utils import timezone
 
 from home.models import Room, Session
+
+
+def upcoming_sessions_qs(qs=None):
+    """Retorna apenas sessões ativas cuja data/hora ainda não passou (fuso local)."""
+    now = timezone.localtime()
+    today = now.date()
+    current_time = now.time()
+    base = qs if qs is not None else Session.objects.all()
+    return base.filter(is_active=True).filter(
+        Q(session_date__gt=today)
+        | Q(session_date=today, start_time__gt=current_time)
+    )
 
 
 def get_default_room():
@@ -43,7 +56,6 @@ def get_available_room(session_date, start_time, preferred_room=None):
     if not Room.objects.exists():
         return get_default_room()
 
-    # Cria sala auxiliar se todas as salas cadastradas já estiverem ocupadas no slot
     idx = Room.objects.count() + 1
     while Room.objects.filter(slug=f'sala-{idx}').exists():
         idx += 1
@@ -58,8 +70,10 @@ def get_available_room(session_date, start_time, preferred_room=None):
     )
 
 
-def sync_movie_legacy_showtimes(movie, session_date=None, preferred_room=None):
-    """Sincroniza horario1..4 do filme para registros Session sem duplicar nem apagar sessões vendidas."""
+def sync_movie_legacy_showtimes(
+    movie, session_date=None, preferred_room=None, prune_missing=False
+):
+    """Cria sessões iniciais a partir de horario1..4 sem apagar sessões criadas manualmente."""
     target_date = session_date or timezone.localdate()
     desired_times = [
         slot
@@ -93,75 +107,61 @@ def sync_movie_legacy_showtimes(movie, session_date=None, preferred_room=None):
             )
             created_or_active.append(sess)
 
-    # Desativa sessões removidas do dia atual se não estiverem mais em desired_times
-    desired_set = set(desired_times)
-    for slot, sess in existing_today.items():
-        if slot not in desired_set and sess.is_active:
-            if sess.orders.exists() or sess.seat_reservations.exists():
-                sess.is_active = False
-                sess.save(update_fields=['is_active'])
-            else:
-                sess.delete()
+    if prune_missing:
+        desired_set = set(desired_times)
+        for slot, sess in existing_today.items():
+            if slot not in desired_set and sess.is_active:
+                if sess.orders.exists() or sess.seat_reservations.exists():
+                    sess.is_active = False
+                    sess.save(update_fields=['is_active'])
+                else:
+                    sess.delete()
 
     return created_or_active
 
 
-def resolve_session(movie, session_uid=None, showtime_str=None, ensure=True):
-    """Resolve uma Session concreta a partir de session_uid ou showtime HH:MM legado."""
-    if session_uid:
-        sess = (
-            Session.objects.select_related('room', 'movie')
-            .filter(uid=session_uid, movie=movie, is_active=True)
-            .first()
-        )
-        if sess:
-            return sess
+def resolve_session(
+    movie, session_uid=None, showtime_str=None, ensure=False, allow_past=False
+):
+    """Resolve uma Session existente e futura a partir de session_uid ou showtime HH:MM.
 
-    today = timezone.localdate()
-    qs = Session.objects.select_related('room', 'movie').filter(
-        movie=movie, is_active=True
-    )
+    C1/C2: Por padrão nunca cria sessões sob demanda (`ensure=False`) e nunca retorna
+    sessões já encerradas (`allow_past=False`).
+    """
+    base_qs = Session.objects.select_related('room', 'movie').filter(movie=movie)
+    qs = base_qs.filter(is_active=True) if allow_past else upcoming_sessions_qs(base_qs)
+
+    if session_uid:
+        return qs.filter(uid=session_uid).first()
 
     if showtime_str:
         clean = showtime_str.strip()
         try:
             parsed_time = datetime.strptime(clean, '%H:%M').time()
         except ValueError:
-            parsed_time = None
+            return None
 
-        if parsed_time is not None:
-            match = (
-                qs.filter(start_time=parsed_time, session_date__gte=today)
-                .order_by('session_date', 'room__name')
-                .first()
+        match = qs.filter(start_time=parsed_time).order_by(
+            'session_date', 'room__name'
+        ).first()
+        if match:
+            return match
+
+        if ensure and clean in movie.legacy_showtimes:
+            today = timezone.localdate()
+            target_date = today
+            if parsed_time <= timezone.localtime().time():
+                from datetime import timedelta
+
+                target_date = today + timedelta(days=1)
+            room = get_available_room(target_date, parsed_time)
+            return Session.objects.create(
+                movie=movie,
+                room=room,
+                session_date=target_date,
+                start_time=parsed_time,
+                is_active=True,
             )
-            if not match:
-                match = (
-                    qs.filter(start_time=parsed_time)
-                    .order_by('-session_date', 'room__name')
-                    .first()
-                )
-            if match:
-                return match
-            if ensure:
-                room = get_available_room(today, parsed_time)
-                return Session.objects.create(
-                    movie=movie,
-                    room=room,
-                    session_date=today,
-                    start_time=parsed_time,
-                    is_active=True,
-                )
+        return None
 
-    # Garante sincronização se o filme foi criado diretamente via ORM com horario1..4
-    if ensure and movie.legacy_showtimes and not qs.exists():
-        synced = sync_movie_legacy_showtimes(movie, session_date=today)
-        if showtime_str:
-            for s in synced:
-                if s.time_label == showtime_str.strip():
-                    return s
-        if synced:
-            return synced[0]
-
-    upcoming = qs.filter(session_date__gte=today).order_by('session_date', 'start_time').first()
-    return upcoming or qs.order_by('-session_date', 'start_time').first()
+    return qs.order_by('session_date', 'start_time', 'room__name').first()

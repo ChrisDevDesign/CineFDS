@@ -1,6 +1,7 @@
 from functools import wraps
 
 from django.http import JsonResponse
+from django.views.csrf import csrf_failure as django_csrf_failure
 
 
 def api_error(code, message, status=400, details=None, headers=None):
@@ -28,7 +29,19 @@ def api_login_required(view_func):
                 'UNAUTHORIZED',
                 'Autenticação necessária para acessar este recurso.',
                 status=401,
+                headers={'WWW-Authenticate': 'Session'},
             )
         return view_func(request, *args, **kwargs)
 
     return _wrapped
+
+
+def csrf_failure_view(request, reason=''):
+    if (request.path or '').startswith('/api/'):
+        return api_error(
+            'CSRF_FAILED',
+            'Falha na verificação CSRF. Atualize a página e tente novamente.',
+            status=403,
+            details={'reason': reason},
+        )
+    return django_csrf_failure(request, reason=reason)

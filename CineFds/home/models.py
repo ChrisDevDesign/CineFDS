@@ -6,6 +6,7 @@ from django.contrib.auth.models import User
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.db.models import Q
+from django.templatetags.static import static
 from django.utils import timezone
 
 
@@ -198,6 +199,20 @@ class Session(BaseModel):
         return (self.effective_price * Decimal('0.5')).quantize(Decimal('0.01'))
 
     @property
+    def club_price(self):
+        return (self.effective_price * Decimal('0.8')).quantize(Decimal('0.01'))
+
+    @property
+    def is_upcoming(self):
+        now = timezone.localtime()
+        today = now.date()
+        if self.session_date > today:
+            return True
+        if self.session_date == today and self.start_time > now.time():
+            return True
+        return False
+
+    @property
     def time_label(self):
         return self.start_time.strftime('%H:%M')
 
@@ -236,7 +251,7 @@ class SeatHold(models.Model):
                 name='unique_session_seat_hold',
             ),
             models.CheckConstraint(
-                check=Q(user__isnull=False) | ~Q(session_key=''),
+                condition=Q(user__isnull=False) | ~Q(session_key=''),
                 name='seathold_requires_owner',
             ),
         ]
@@ -260,21 +275,103 @@ class SeatHold(models.Model):
 
 
 class Comida(models.Model):
+    CATEGORY_COMBOS = 'combos'
+    CATEGORY_PIPOCAS = 'pipocas'
+    CATEGORY_SALGADOS = 'salgados'
+    CATEGORY_BEBIDAS = 'bebidas'
+    CATEGORY_CHOICES = [
+        (CATEGORY_COMBOS, 'Combos'),
+        (CATEGORY_PIPOCAS, 'Pipocas'),
+        (CATEGORY_SALGADOS, 'Salgados'),
+        (CATEGORY_BEBIDAS, 'Bebidas'),
+    ]
+
     nome = models.CharField(max_length=100)
+    categoria = models.CharField(
+        max_length=20, choices=CATEGORY_CHOICES, default=CATEGORY_COMBOS
+    )
+    descricao = models.CharField(max_length=180, blank=True, default='')
+    destaque = models.CharField(max_length=40, blank=True, default='')
     preco = models.DecimalField(
         max_digits=6,
         decimal_places=2,
         validators=[MinValueValidator(Decimal('0.01'))],
     )
     imagem = models.ImageField(upload_to='comidas/', blank=True, null=True)
+    imagem_estatica = models.CharField(max_length=160, blank=True, default='')
 
     class Meta:
-        ordering = ['nome']
+        ordering = ['categoria', 'nome']
         verbose_name = 'Item da Bomboniere'
         verbose_name_plural = 'Itens da Bomboniere'
 
+    @property
+    def image_url(self):
+        if self.imagem:
+            return self.imagem.url
+        if self.imagem_estatica:
+            return static(self.imagem_estatica)
+        return ''
+
     def __str__(self):
         return self.nome
+
+
+class Coupon(BaseModel):
+    code = models.CharField(max_length=32, unique=True)
+    description = models.CharField(max_length=140, blank=True, default='')
+    discount_percent = models.PositiveSmallIntegerField(
+        default=0, validators=[MinValueValidator(0), MaxValueValidator(80)]
+    )
+    discount_fixed = models.DecimalField(
+        max_digits=6,
+        decimal_places=2,
+        default=Decimal('0.00'),
+        validators=[MinValueValidator(Decimal('0.00'))],
+    )
+    min_order_amount = models.DecimalField(
+        max_digits=7,
+        decimal_places=2,
+        default=Decimal('0.00'),
+        validators=[MinValueValidator(Decimal('0.00'))],
+    )
+    is_active = models.BooleanField(default=True)
+    valid_until = models.DateField(null=True, blank=True)
+    max_uses = models.PositiveIntegerField(null=True, blank=True)
+    uses_count = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        ordering = ['code']
+        verbose_name = 'Cupom promocional'
+        verbose_name_plural = 'Cupons promocionais'
+
+    def validate_for_subtotal(self, subtotal):
+        today = timezone.localdate()
+        if not self.is_active:
+            return False, 'Este cupom não está mais ativo.'
+        if self.valid_until and self.valid_until < today:
+            return False, 'Este cupom está expirado.'
+        if self.max_uses is not None and self.uses_count >= self.max_uses:
+            return False, 'Este cupom atingiu o limite máximo de usos.'
+        if subtotal < self.min_order_amount:
+            return (
+                False,
+                f'Pedido mínimo de R$ {self.min_order_amount:.2f} para usar este cupom.',
+            )
+        return True, ''
+
+    def compute_discount(self, subtotal):
+        ok, _ = self.validate_for_subtotal(subtotal)
+        if not ok or subtotal <= Decimal('0.00'):
+            return Decimal('0.00')
+        pct = (subtotal * Decimal(self.discount_percent) / Decimal('100')).quantize(
+            Decimal('0.01')
+        )
+        raw = pct + self.discount_fixed
+        return min(subtotal, max(Decimal('0.00'), raw)).quantize(Decimal('0.01'))
+
+    def __str__(self):
+        return self.code
 
 
 class Cart(BaseModel):
@@ -282,6 +379,9 @@ class Cart(BaseModel):
         User, null=True, blank=True, on_delete=models.SET_NULL, related_name='cart'
     )
     is_paid = models.BooleanField(default=False)
+    coupon = models.ForeignKey(
+        Coupon, null=True, blank=True, on_delete=models.SET_NULL, related_name='carts'
+    )
 
     @property
     def total_tickets(self):
@@ -302,16 +402,31 @@ class Cart(BaseModel):
         return total.quantize(Decimal('0.01'))
 
     @property
-    def total_price(self):
+    def subtotal_before_discount(self):
         return (self.tickets_subtotal + self.foods_subtotal).quantize(Decimal('0.01'))
+
+    @property
+    def discount_amount(self):
+        if not self.coupon_id or not self.coupon:
+            return Decimal('0.00')
+        return self.coupon.compute_discount(self.subtotal_before_discount)
+
+    @property
+    def total_price(self):
+        return max(
+            Decimal('0.00'),
+            (self.subtotal_before_discount - self.discount_amount).quantize(Decimal('0.01')),
+        )
 
 
 class CartItems(BaseModel):
     TICKET_INTEIRA = 'inteira'
     TICKET_MEIA = 'meia'
+    TICKET_CLUBE = 'clube'
     TICKET_TYPE_CHOICES = [
         (TICKET_INTEIRA, 'Inteira'),
         (TICKET_MEIA, 'Meia-entrada'),
+        (TICKET_CLUBE, 'Clube CineFDS'),
     ]
 
     cart = models.ForeignKey(Cart, on_delete=models.CASCADE, related_name='cart_items')
@@ -340,6 +455,8 @@ class CartItems(BaseModel):
         )
         if self.ticket_type == self.TICKET_MEIA:
             return (base * Decimal('0.5')).quantize(Decimal('0.01'))
+        if self.ticket_type == self.TICKET_CLUBE:
+            return (base * Decimal('0.8')).quantize(Decimal('0.01'))
         return base.quantize(Decimal('0.01'))
 
     @property
@@ -390,11 +507,16 @@ class Order(BaseModel):
     )
     movie_name_snapshot = models.CharField(max_length=120)
     room_name_snapshot = models.CharField(max_length=60, blank=True, default='')
+    room_type_snapshot = models.CharField(max_length=20, blank=True, default='')
     session_date_snapshot = models.DateField(null=True, blank=True)
     showtime = models.CharField(max_length=10, blank=True, default='')
     seats_summary = models.CharField(max_length=255, blank=True, default='')
     tickets_summary = models.TextField(blank=True, default='')
     foods_summary = models.TextField(blank=True, default='')
+    coupon_code = models.CharField(max_length=32, blank=True, default='')
+    discount_amount = models.DecimalField(
+        max_digits=8, decimal_places=2, default=Decimal('0.00')
+    )
     payment_method = models.CharField(max_length=20, choices=PAYMENT_CHOICES)
     payer_name = models.CharField(max_length=120)
     payer_document = models.CharField(max_length=20, blank=True, default='')
@@ -458,12 +580,6 @@ class SeatReservation(BaseModel):
                 name='unique_legacy_movie_showtime_seat',
             ),
         ]
-        indexes = [
-            models.Index(
-                fields=['session', 'seat_code'],
-                name='idx_seatres_session_seat',
-            ),
-        ]
 
     def __str__(self):
         return f'{self.movie.movie_name} ({self.showtime}) · {self.seat_code}'
@@ -488,8 +604,8 @@ class AuditLog(models.Model):
         related_name='audit_logs',
     )
     actor_username = models.CharField(max_length=150, blank=True, default='')
-    action = models.CharField(max_length=40, choices=ACTION_CHOICES, db_index=True)
-    entity_type = models.CharField(max_length=40, db_index=True)
+    action = models.CharField(max_length=40, choices=ACTION_CHOICES)
+    entity_type = models.CharField(max_length=40)
     entity_id = models.CharField(max_length=64, blank=True, default='', db_index=True)
     entity_label = models.CharField(max_length=160, blank=True, default='')
     changes = models.JSONField(default=dict, blank=True)
